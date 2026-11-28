@@ -1,41 +1,37 @@
-export interface RetryOptions {
-  retries: number;
-  delayMs: number;
-}
-
 /**
- * executes an async operation with exponential backoff
+ * Memoization cache for heavy crypto conversion operations
+ * Limits cache size to prevent memory bloat in high-throughput loops
  */
-export async function withRetry<T>(
-  operation: () => Promise<T>,
-  options: RetryOptions = { retries: 3, delayMs: 1000 }
-): Promise<T> {
-  let lastError: unknown;
+const CACHE_LIMIT = 1000;
+const conversionCache = new Map<string, string>();
 
-  for (let attempt = 0; attempt <= options.retries; attempt++) {
-    try {
-      return await operation();
-    } catch (error) {
-      lastError = error;
-      if (attempt < options.retries) {
-        const backoff = options.delayMs * Math.pow(2, attempt);
-        await new Promise((resolve) => setTimeout(resolve, backoff));
-      }
-    }
+export const formatCryptoValue = (value: bigint, decimals: number): string => {
+  const cacheKey = `${value.toString()}:${decimals}`;
+
+  if (conversionCache.has(cacheKey)) {
+    return conversionCache.get(cacheKey)!;
   }
 
-  throw lastError;
-}
+  if (conversionCache.size >= CACHE_LIMIT) {
+    const firstKey = conversionCache.keys().next().value;
+    conversionCache.delete(firstKey);
+  }
 
-/**
- * wraps a network call to ensure resilient connectivity
- */
-export async function fetchWithRetry<T>(url: string, init?: RequestInit): Promise<T> {
-  return withRetry(async () => {
-    const response = await fetch(url, init);
-    if (!response.ok) {
-      throw new Error(`request failed with status ${response.status}`);
-    }
-    return response.json() as Promise<T>;
-  });
-}
+  const divisor = 10n ** BigInt(decimals);
+  const integerPart = value / divisor;
+  const fractionalPart = (value % divisor).toString().padStart(decimals, '0');
+  
+  const result = `${integerPart}.${fractionalPart}`;
+  
+  conversionCache.set(cacheKey, result);
+  return result;
+};
+
+export const batchProcessOperations = <T, R>(items: T[], fn: (item: T) => R): R[] => {
+  // Optimized iteration using local cache friendly loop
+  const results: R[] = new Array(items.length);
+  for (let i = 0; i < items.length; i++) {
+    results[i] = fn(items[i]);
+  }
+  return results;
+};
