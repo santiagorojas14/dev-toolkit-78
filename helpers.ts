@@ -1,36 +1,47 @@
-import { BigNumber } from 'ethers';
+export interface PriceData {
+  symbol: string;
+  price: number;
+  timestamp: number;
+}
 
 /**
- * Formats token balances for display, converting 18-decimal strings
+ * Normalizes raw api response to standard interface
+ * Handles string-to-number conversion and rounding
  */
-export const formatTokenBalance = (balance: string, decimals: number = 18): string => {
-  try {
-    const bn = BigNumber.from(balance);
-    const divisor = BigNumber.from(10).pow(decimals);
-    return (bn.div(divisor).toNumber()).toLocaleString();
-  } catch (error) {
-    return '0';
+export const formatCryptoPrice = (data: any, precision: number = 8): PriceData => {
+  if (!data || typeof data.price !== 'string') {
+    throw new Error('Invalid crypto data format received');
   }
+
+  return {
+    symbol: String(data.symbol).toUpperCase(),
+    price: parseFloat(parseFloat(data.price).toFixed(precision)),
+    timestamp: data.ts || Date.now(),
+  };
 };
 
 /**
- * Validates checksum addresses for crypto operations
+ * Calculates percentage change between two prices
  */
-export const isValidAddress = (address: string): boolean => {
-  return /^0x[a-fA-F0-9]{40}$/.test(address);
+export const getPercentageChange = (oldPrice: number, newPrice: number): number => {
+  if (oldPrice === 0) return 0;
+  return ((newPrice - oldPrice) / oldPrice) * 100;
 };
 
 /**
- * Calculates slippage tolerance for trade execution
+ * Sanitizes market pair strings (e.g., 'BTC-USD' to 'BTCUSD')
  */
-export const calculateSlippage = (amount: number, slippagePercent: number): number => {
-  const tolerance = slippagePercent / 100;
-  return amount * (1 - tolerance);
+export const sanitizeMarketPair = (pair: string): string => {
+  return pair.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
 };
 
 /**
- * Sleep utility for rate-limited RPC requests
+ * Formats currency values for display in UI
  */
-export const sleep = (ms: number): Promise<void> => {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+export const formatCurrency = (amount: number, locale: string = 'en-US'): string => {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+  }).format(amount);
 };
