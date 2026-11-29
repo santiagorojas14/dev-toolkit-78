@@ -1,31 +1,36 @@
-import { readFileSync } from 'fs';
+import { BigNumber } from 'ethers';
 
-interface AppConfig {
-  rpcUrl: string;
-  chainId: number;
-  retryAttempts: number;
-}
-
-const DEFAULT_CONFIG: AppConfig = {
-  rpcUrl: 'https://mainnet.infura.io/v3/default',
-  chainId: 1,
-  retryAttempts: 3,
+/**
+ * Formats token balances for display, converting 18-decimal strings
+ */
+export const formatTokenBalance = (balance: string, decimals: number = 18): string => {
+  try {
+    const bn = BigNumber.from(balance);
+    const divisor = BigNumber.from(10).pow(decimals);
+    return (bn.div(divisor).toNumber()).toLocaleString();
+  } catch (error) {
+    return '0';
+  }
 };
 
 /**
- * loads configuration from json file with defaults
+ * Validates checksum addresses for crypto operations
  */
-export function loadConfig(path: string): AppConfig {
-  try {
-    const fileContent = readFileSync(path, 'utf-8');
-    const parsed: Partial<AppConfig> = JSON.parse(fileContent);
-    
-    return {
-      ...DEFAULT_CONFIG,
-      ...parsed
-    };
-  } catch (error) {
-    console.warn('config file not found, using defaults');
-    return { ...DEFAULT_CONFIG };
-  }
-}
+export const isValidAddress = (address: string): boolean => {
+  return /^0x[a-fA-F0-9]{40}$/.test(address);
+};
+
+/**
+ * Calculates slippage tolerance for trade execution
+ */
+export const calculateSlippage = (amount: number, slippagePercent: number): number => {
+  const tolerance = slippagePercent / 100;
+  return amount * (1 - tolerance);
+};
+
+/**
+ * Sleep utility for rate-limited RPC requests
+ */
+export const sleep = (ms: number): Promise<void> => {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+};
