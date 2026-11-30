@@ -1,33 +1,42 @@
-import { LRUCache } from 'lru-cache';
-
-interface CryptoQuote {
-  symbol: string;
-  price: number;
-  timestamp: number;
+export interface RetryOptions {
+  maxAttempts: number;
+  delayMs: number;
 }
 
-// Cache instance with 5 minute expiration for performance optimization
-const quoteCache = new LRUCache<string, CryptoQuote>({
-  max: 500,
-  ttl: 1000 * 60 * 5,
-});
+/**
+ * executes an async operation with exponential backoff
+ */
+export async function withRetry<T>(
+  operation: () => Promise<T>,
+  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
+): Promise<T> {
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
+    try {
+      return await operation();
+    } catch (err) {
+      lastError = err;
+      
+      if (attempt < options.maxAttempts) {
+        const backoff = options.delayMs * Math.pow(2, attempt - 1);
+        await new Promise((resolve) => setTimeout(resolve, backoff));
+      }
+    }
+  }
+
+  throw lastError;
+}
 
 /**
- * Fetches market data with memoization to reduce latency
- * for frequent redundant blockchain state queries
+ * fetches market data with built-in fault tolerance
  */
-export const getMarketQuote = async (symbol: string): Promise<CryptoQuote> => {
-  const cached = quoteCache.get(symbol);
-  if (cached) return cached;
-
-  // Simulated external API call to node provider
-  const response = await fetch(`https://api.dev-toolkit-78.io/v1/quote/${symbol}`);
-  const data: CryptoQuote = await response.json();
-
-  quoteCache.set(symbol, data);
-  return data;
-};
-
-export const clearCache = (): void => {
-  quoteCache.clear();
-};
+export async function fetchMarketData(endpoint: string): Promise<any> {
+  return await withRetry(async () => {
+    const response = await fetch(endpoint);
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    return await response.json();
+  });
+}
