@@ -1,35 +1,40 @@
-export interface RetryOptions {
-  maxAttempts: number;
-  delayMs: number;
+import * as fs from 'fs';
+
+interface AppConfig {
+  rpcUrl: string;
+  retryAttempts: number;
+  chainId: number;
 }
 
+const DEFAULT_CONFIG: AppConfig = {
+  rpcUrl: 'https://api.mainnet-beta.solana.com',
+  retryAttempts: 3,
+  chainId: 101,
+};
+
 /**
- * Retries an asynchronous operation with a fixed delay
+ * Load application configuration from disk with defaults
  */
-export async function withRetry<T>(
-  operation: () => Promise<T>,
-  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
-): Promise<T> {
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
-    try {
-      return await operation();
-    } catch (error) {
-      lastError = error;
-      console.warn(`Attempt ${attempt} failed:`, error);
-
-      if (attempt < options.maxAttempts) {
-        await new Promise((resolve) => setTimeout(resolve, options.delayMs));
-      }
+export function loadConfig(path: string = './config.json'): AppConfig {
+  try {
+    if (!fs.existsSync(path)) {
+      return DEFAULT_CONFIG;
     }
-  }
 
-  throw lastError;
+    const fileContent = fs.readFileSync(path, 'utf-8');
+    const userConfig = JSON.parse(fileContent);
+
+    // Merge user config with defaults for missing keys
+    return { ...DEFAULT_CONFIG, ...userConfig };
+  } catch (error) {
+    console.error(`Failed to load config at ${path}, using defaults:`, error);
+    return DEFAULT_CONFIG;
+  }
 }
 
 /**
- * Utility to sleep for a specified duration
+ * Validate required configuration fields
  */
-export const sleep = (ms: number): Promise<void> => 
-  new Promise((resolve) => setTimeout(resolve, ms));
+export function validateConfig(config: AppConfig): boolean {
+  return !!(config.rpcUrl && config.chainId > 0);
+}
