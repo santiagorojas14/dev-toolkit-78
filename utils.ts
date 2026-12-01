@@ -1,37 +1,32 @@
+export interface RetryOptions {
+  maxAttempts: number;
+  backoffMs: number;
+}
+
 /**
- * Memoization cache for heavy crypto conversion operations
- * Limits cache size to prevent memory bloat in high-throughput loops
+ * executes an async operation with exponential backoff
  */
-const CACHE_LIMIT = 1000;
-const conversionCache = new Map<string, string>();
+export async function withRetry<T>(
+  operation: () => Promise<T>,
+  options: RetryOptions = { maxAttempts: 3, backoffMs: 1000 }
+): Promise<T> {
+  let lastError: any;
 
-export const formatCryptoValue = (value: bigint, decimals: number): string => {
-  const cacheKey = `${value.toString()}:${decimals}`;
+  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
+    try {
+      return await operation();
+    } catch (err) {
+      lastError = err;
 
-  if (conversionCache.has(cacheKey)) {
-    return conversionCache.get(cacheKey)!;
+      if (attempt < options.maxAttempts) {
+        const delay = options.backoffMs * Math.pow(2, attempt - 1);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
   }
 
-  if (conversionCache.size >= CACHE_LIMIT) {
-    const firstKey = conversionCache.keys().next().value;
-    conversionCache.delete(firstKey);
-  }
+  throw lastError;
+}
 
-  const divisor = 10n ** BigInt(decimals);
-  const integerPart = value / divisor;
-  const fractionalPart = (value % divisor).toString().padStart(decimals, '0');
-  
-  const result = `${integerPart}.${fractionalPart}`;
-  
-  conversionCache.set(cacheKey, result);
-  return result;
-};
-
-export const batchProcessOperations = <T, R>(items: T[], fn: (item: T) => R): R[] => {
-  // Optimized iteration using local cache friendly loop
-  const results: R[] = new Array(items.length);
-  for (let i = 0; i < items.length; i++) {
-    results[i] = fn(items[i]);
-  }
-  return results;
-};
+export const sleep = (ms: number): Promise<void> => 
+  new Promise((resolve) => setTimeout(resolve, ms));
