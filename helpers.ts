@@ -1,47 +1,35 @@
-export interface PriceData {
-  symbol: string;
-  price: number;
-  timestamp: number;
+export interface RetryOptions {
+  maxAttempts: number;
+  delayMs: number;
 }
 
 /**
- * Normalizes raw api response to standard interface
- * Handles string-to-number conversion and rounding
+ * Retries an asynchronous operation with a fixed delay
  */
-export const formatCryptoPrice = (data: any, precision: number = 8): PriceData => {
-  if (!data || typeof data.price !== 'string') {
-    throw new Error('Invalid crypto data format received');
+export async function withRetry<T>(
+  operation: () => Promise<T>,
+  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
+): Promise<T> {
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      console.warn(`Attempt ${attempt} failed:`, error);
+
+      if (attempt < options.maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, options.delayMs));
+      }
+    }
   }
 
-  return {
-    symbol: String(data.symbol).toUpperCase(),
-    price: parseFloat(parseFloat(data.price).toFixed(precision)),
-    timestamp: data.ts || Date.now(),
-  };
-};
+  throw lastError;
+}
 
 /**
- * Calculates percentage change between two prices
+ * Utility to sleep for a specified duration
  */
-export const getPercentageChange = (oldPrice: number, newPrice: number): number => {
-  if (oldPrice === 0) return 0;
-  return ((newPrice - oldPrice) / oldPrice) * 100;
-};
-
-/**
- * Sanitizes market pair strings (e.g., 'BTC-USD' to 'BTCUSD')
- */
-export const sanitizeMarketPair = (pair: string): string => {
-  return pair.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-};
-
-/**
- * Formats currency values for display in UI
- */
-export const formatCurrency = (amount: number, locale: string = 'en-US'): string => {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-  }).format(amount);
-};
+export const sleep = (ms: number): Promise<void> => 
+  new Promise((resolve) => setTimeout(resolve, ms));
