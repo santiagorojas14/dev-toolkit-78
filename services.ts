@@ -1,42 +1,28 @@
-export interface RetryOptions {
-  maxAttempts: number;
-  delayMs: number;
-}
+import winston from 'winston';
+import 'winston-daily-rotate-file';
 
 /**
- * executes an async operation with exponential backoff
+ * Crypto service logger configuration
+ * handles rotation to prevent disk bloat
  */
-export async function withRetry<T>(
-  operation: () => Promise<T>,
-  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
-): Promise<T> {
-  let lastError: unknown;
+const transport = new winston.transports.DailyRotateFile({
+  filename: 'logs/crypto-%DATE%.log',
+  datePattern: 'YYYY-MM-DD',
+  zippedArchive: true,
+  maxSize: '20m',
+  maxFiles: '14d',
+  level: 'info'
+});
 
-  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
-    try {
-      return await operation();
-    } catch (err) {
-      lastError = err;
-      
-      if (attempt < options.maxAttempts) {
-        const backoff = options.delayMs * Math.pow(2, attempt - 1);
-        await new Promise((resolve) => setTimeout(resolve, backoff));
-      }
-    }
-  }
-
-  throw lastError;
-}
-
-/**
- * fetches market data with built-in fault tolerance
- */
-export async function fetchMarketData(endpoint: string): Promise<any> {
-  return await withRetry(async () => {
-    const response = await fetch(endpoint);
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    return await response.json();
-  });
-}
+export const logger = winston.createLogger({
+  format: winston.format.combine(
+    winston.format.timestamp(),
+    winston.format.json()
+  ),
+  transports: [
+    transport,
+    new winston.transports.Console({
+      format: winston.format.simple()
+    })
+  ]
+});
