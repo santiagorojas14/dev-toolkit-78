@@ -1,28 +1,30 @@
 import winston from 'winston';
 import 'winston-daily-rotate-file';
+import path from 'path';
 
 /**
- * Crypto service logger configuration
- * handles rotation to prevent disk bloat
+ * logger setup for dev-toolkit-78 crypto services
+ * rotation configured for daily logs with 14 day retention
  */
-const transport = new winston.transports.DailyRotateFile({
-  filename: 'logs/crypto-%DATE%.log',
-  datePattern: 'YYYY-MM-DD',
-  zippedArchive: true,
-  maxSize: '20m',
-  maxFiles: '14d',
-  level: 'info'
-});
-
 export const logger = winston.createLogger({
+  level: process.env.LOG_LEVEL || 'info',
   format: winston.format.combine(
     winston.format.timestamp(),
     winston.format.json()
   ),
   transports: [
-    transport,
-    new winston.transports.Console({
-      format: winston.format.simple()
+    new winston.transports.Console(),
+    new winston.transports.DailyRotateFile({
+      dirname: path.join(__dirname, '../logs'),
+      filename: 'crypto-service-%DATE%.log',
+      datePattern: 'YYYY-MM-DD',
+      zippedArchive: true,
+      maxSize: '20m',
+      maxFiles: '14d'
     })
   ]
 });
+
+export const logMarketEvent = (pair: string, price: number) => {
+  logger.info('market price update', { pair, price, timestamp: Date.now() });
+};
