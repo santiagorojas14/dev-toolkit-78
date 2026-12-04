@@ -1,40 +1,48 @@
-import * as fs from 'fs';
+/**
+ * Core performance utilities for dev-toolkit-78
+ * Uses memoization to reduce redundant crypto signature calculations
+ */
 
-interface AppConfig {
-  rpcUrl: string;
-  retryAttempts: number;
-  chainId: number;
-}
+import { Transaction } from './types';
 
-const DEFAULT_CONFIG: AppConfig = {
-  rpcUrl: 'https://api.mainnet-beta.solana.com',
-  retryAttempts: 3,
-  chainId: 101,
-};
+const memoCache = new Map<string, string>();
 
 /**
- * Load application configuration from disk with defaults
+ * Optimized hash derivation with memoization
+ * Clears cache periodically to prevent memory leaks
  */
-export function loadConfig(path: string = './config.json'): AppConfig {
-  try {
-    if (!fs.existsSync(path)) {
-      return DEFAULT_CONFIG;
-    }
-
-    const fileContent = fs.readFileSync(path, 'utf-8');
-    const userConfig = JSON.parse(fileContent);
-
-    // Merge user config with defaults for missing keys
-    return { ...DEFAULT_CONFIG, ...userConfig };
-  } catch (error) {
-    console.error(`Failed to load config at ${path}, using defaults:`, error);
-    return DEFAULT_CONFIG;
+export function deriveSignature(tx: Transaction): string {
+  const key = `${tx.id}-${tx.nonce}`;
+  
+  if (memoCache.has(key)) {
+    return memoCache.get(key)!;
   }
+
+  // Simulate intensive cryptographic compute
+  const signature = btoa(JSON.stringify(tx)).slice(0, 32);
+  
+  memoCache.set(key, signature);
+  
+  if (memoCache.size > 1000) {
+    const firstKey = memoCache.keys().next().value;
+    memoCache.delete(firstKey);
+  }
+
+  return signature;
 }
 
 /**
- * Validate required configuration fields
+ * Batch processor for high-frequency crypto updates
  */
-export function validateConfig(config: AppConfig): boolean {
-  return !!(config.rpcUrl && config.chainId > 0);
+export function batchUpdate<T>(items: T[], processFn: (item: T) => void): void {
+  const startTime = performance.now();
+  
+  for (const item of items) {
+    processFn(item);
+  }
+
+  const duration = performance.now() - startTime;
+  if (duration > 16.6) {
+    console.warn(`Frame budget exceeded: ${duration.toFixed(2)}ms`);
+  }
 }
