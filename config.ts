@@ -1,36 +1,43 @@
-import { z } from 'zod';
+/**
+ * Configuration constants for dev-toolkit-78 crypto service.
+ * Defines network endpoints and chain-specific constants.
+ */
 
-const ConfigSchema = z.object({
-  rpcUrl: z.string().url(),
-  chainId: z.number().default(1),
-  timeout: z.number().default(30000),
-  apiKey: z.string().optional(),
-});
+export interface NetworkConfig {
+  readonly chainId: number;
+  readonly rpcUrl: string;
+  readonly timeoutMs: number;
+  readonly retryAttempts: number;
+}
 
-type Config = z.infer<typeof ConfigSchema>;
-
-const defaults: Partial<Config> = {
-  rpcUrl: 'https://eth-mainnet.public.blastapi.io',
-  chainId: 1,
-  timeout: 30000,
+/**
+ * Mainnet production configuration for Ethereum and Layer 2s
+ */
+export const PRODUCTION_CONFIG: Record<string, NetworkConfig> = {
+  mainnet: {
+    chainId: 1,
+    rpcUrl: 'https://cloudflare-eth.com',
+    timeoutMs: 30000,
+    retryAttempts: 3,
+  },
+  optimism: {
+    chainId: 10,
+    rpcUrl: 'https://mainnet.optimism.io',
+    timeoutMs: 15000,
+    retryAttempts: 5,
+  }
 };
 
 /**
- * Loads environment configuration with validation and fallbacks
+ * Environment constants for service operations
  */
-export function loadConfig(env: Record<string, string | undefined>): Config {
-  const rawConfig = {
-    rpcUrl: env.RPC_URL || defaults.rpcUrl,
-    chainId: env.CHAIN_ID ? parseInt(env.CHAIN_ID, 10) : defaults.chainId,
-    timeout: env.TIMEOUT ? parseInt(env.TIMEOUT, 10) : defaults.timeout,
-    apiKey: env.API_KEY,
-  };
+export const MAX_GAS_LIMIT: bigint = 5000000n;
+export const DEFAULT_GAS_PRICE_GWEI: number = 20;
 
-  const result = ConfigSchema.safeParse(rawConfig);
-
-  if (!result.success) {
-    throw new Error(`Invalid configuration: ${result.error.message}`);
+export const getProviderUrl = (network: string): string => {
+  const config = PRODUCTION_CONFIG[network];
+  if (!config) {
+    throw new Error(`Unsupported network: ${network}`);
   }
-
-  return result.data;
-}
+  return config.rpcUrl;
+};
