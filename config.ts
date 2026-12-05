@@ -1,43 +1,52 @@
 /**
  * Configuration constants for dev-toolkit-78 crypto service.
- * Defines network endpoints and chain-specific constants.
+ * Defines chain IDs, RPC endpoints, and transaction limits.
  */
 
 export interface NetworkConfig {
-  readonly chainId: number;
-  readonly rpcUrl: string;
-  readonly timeoutMs: number;
-  readonly retryAttempts: number;
+  chainId: number;
+  rpcUrl: string;
+  gasLimit: bigint;
 }
 
-/**
- * Mainnet production configuration for Ethereum and Layer 2s
- */
-export const PRODUCTION_CONFIG: Record<string, NetworkConfig> = {
+export const NETWORKS: Record<string, NetworkConfig> = {
   mainnet: {
     chainId: 1,
-    rpcUrl: 'https://cloudflare-eth.com',
-    timeoutMs: 30000,
-    retryAttempts: 3,
+    rpcUrl: 'https://mainnet.infura.io/v3/',
+    gasLimit: 21000n,
   },
-  optimism: {
-    chainId: 10,
-    rpcUrl: 'https://mainnet.optimism.io',
-    timeoutMs: 15000,
-    retryAttempts: 5,
-  }
+  sepolia: {
+    chainId: 11155111,
+    rpcUrl: 'https://sepolia.infura.io/v3/',
+    gasLimit: 30000n,
+  },
 };
 
 /**
- * Environment constants for service operations
+ * Operational constants for protocol interactions.
  */
-export const MAX_GAS_LIMIT: bigint = 5000000n;
-export const DEFAULT_GAS_PRICE_GWEI: number = 20;
+export const DEFAULT_TIMEOUT_MS: number = 5000;
+export const RETRY_ATTEMPTS: number = 3;
 
-export const getProviderUrl = (network: string): string => {
-  const config = PRODUCTION_CONFIG[network];
+/**
+ * Supported token symbols for internal validation.
+ */
+export enum TokenSymbol {
+  ETH = 'ETH',
+  USDC = 'USDC',
+  DAI = 'DAI',
+}
+
+export const SUPPORTED_TOKENS: TokenSymbol[] = [
+  TokenSymbol.ETH,
+  TokenSymbol.USDC,
+  TokenSymbol.DAI,
+];
+
+export const getNetworkConfig = (networkName: string): NetworkConfig => {
+  const config = NETWORKS[networkName];
   if (!config) {
-    throw new Error(`Unsupported network: ${network}`);
+    throw new Error(`Unsupported network: ${networkName}`);
   }
-  return config.rpcUrl;
+  return config;
 };
