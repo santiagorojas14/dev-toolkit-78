@@ -1,31 +1,39 @@
-export interface RetryOptions {
-  maxAttempts: number;
-  delayMs: number;
+import { LRUCache } from 'lru-cache';
+
+/**
+ * Memoization cache for heavy crypto conversion tasks
+ * Configured for low memory footprint in dev-toolkit-78
+ */
+const memoCache = new LRUCache<string, bigint>({
+  max: 500,
+  ttl: 1000 * 60 * 5,
+});
+
+/**
+ * Optimized big integer computation for blockchain transaction parsing
+ */
+export function computeNetworkValue(input: string, factor: bigint): bigint {
+  const cacheKey = `${input}:${factor.toString()}`;
+
+  if (memoCache.has(cacheKey)) {
+    return memoCache.get(cacheKey)!;
+  }
+
+  const result = BigInt(input) * factor;
+  memoCache.set(cacheKey, result);
+
+  return result;
 }
 
 /**
- * Executes a network operation with exponential backoff
+ * Batch processing utility to reduce event loop blocking
  */
-export async function withRetry<T>(
-  operation: () => Promise<T>,
-  options: RetryOptions = { maxAttempts: 3, delayMs: 1000 }
-): Promise<T> {
-  let lastError: Error | unknown;
-
-  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
-    try {
-      return await operation();
-    } catch (err) {
-      lastError = err;
-      
-      if (attempt < options.maxAttempts) {
-        const backoff = options.delayMs * Math.pow(2, attempt - 1);
-        await new Promise((resolve) => setTimeout(resolve, backoff));
-      }
-    }
+export async function processInBatches<T, R>(items: T[], fn: (item: T) => Promise<R>, batchSize = 10): Promise<R[]> {
+  const results: R[] = [];
+  for (let i = 0; i < items.length; i += batchSize) {
+    const batch = items.slice(i, i + batchSize);
+    const chunk = await Promise.all(batch.map(fn));
+    results.push(...chunk);
   }
-
-  throw lastError instanceof Error 
-    ? lastError 
-    : new Error(`Operation failed after ${options.maxAttempts} attempts`);
+  return results;
 }
