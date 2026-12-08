@@ -1,32 +1,33 @@
-export enum CryptoErrorCode {
-  INSUFFICIENT_FUNDS = 'INSUFFICIENT_FUNDS',
-  INVALID_NETWORK = 'INVALID_NETWORK',
-  TRANSACTION_TIMEOUT = 'TRANSACTION_TIMEOUT',
-  RATE_LIMIT_EXCEEDED = 'RATE_LIMIT_EXCEEDED',
-  UNAUTHORIZED_ACCESS = 'UNAUTHORIZED_ACCESS'
+export interface WalletAddress {
+  address: string;
+  network: 'ethereum' | 'solana' | 'bitcoin';
+  isHardware: boolean;
 }
 
-export interface CryptoError {
-  code: CryptoErrorCode;
-  message: string;
-  details?: Record<string, unknown>;
+export interface TransactionRecord {
+  id: string;
+  sender: string;
+  recipient: string;
+  amount: bigint;
   timestamp: number;
+  status: 'pending' | 'confirmed' | 'failed';
 }
 
-export class ToolkitError extends Error implements CryptoError {
-  public readonly code: CryptoErrorCode;
-  public readonly details: Record<string, unknown>;
-  public readonly timestamp: number;
-
-  constructor(code: CryptoErrorCode, message: string, details: Record<string, unknown> = {}) {
-    super(message);
-    this.code = code;
-    this.details = details;
-    this.timestamp = Date.now();
-    Object.setPrototypeOf(this, ToolkitError.prototype);
-  }
+export interface MarketPrice {
+  symbol: string;
+  priceUsd: number;
+  volume24h: number;
+  lastUpdated: Date;
 }
 
-export type CryptoResult<T> = 
-  | { success: true; data: T }
-  | { success: false; error: CryptoError };
+export type NetworkConfig = {
+  rpcUrl: string;
+  chainId: number;
+  explorerUrl: string;
+};
+
+export type CryptoAsset = {
+  ticker: string;
+  decimals: number;
+  contractAddress?: string;
+};
