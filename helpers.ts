@@ -1,43 +1,40 @@
-/**
- * Represents a basic crypto transaction structure
- */
-export interface Transaction {
-  hash: string;
-  amount: bigint;
-  recipient: string;
+export interface PriceData {
+  pair: string;
+  lastPrice: number;
   timestamp: number;
 }
 
 /**
- * Converts wei strings to formatted BigInt values for precision
+ * Normalizes raw blockchain price data for UI consumption
+ * @param raw - The raw numeric response from the chain
+ * @param pair - The ticker symbol string
+ * @returns Formatted PriceData object
  */
-export const parseAmount = (value: string): bigint => {
-  try {
-    return BigInt(value);
-  } catch (err) {
-    return 0n;
-  }
+export const formatPrice = (raw: number, pair: string): PriceData => {
+  return {
+    pair: pair.toUpperCase(),
+    lastPrice: Number(raw.toFixed(8)),
+    timestamp: Date.now(),
+  };
 };
 
 /**
- * Validates a standard blockchain address format
+ * Calculates the slippage tolerance impact
+ * @param expected - Expected price execution
+ * @param actual - Realized price after execution
+ * @returns Percentage difference as a decimal
+ */
+export const calculateSlippage = (expected: number, actual: number): number => {
+  if (expected === 0) return 0;
+  return Math.abs((actual - expected) / expected);
+};
+
+/**
+ * Validates crypto wallet address format basics
+ * @param address - The string wallet address to check
+ * @returns Boolean validity status
  */
 export const isValidAddress = (address: string): boolean => {
-  const addressRegex = /^0x[a-fA-F0-9]{40}$/;
-  return addressRegex.test(address);
-};
-
-/**
- * Sanitizes transaction data for logging
- */
-export const formatTxSummary = (tx: Transaction): string => {
-  const shortHash = `${tx.hash.substring(0, 6)}...`;
-  return `Tx ${shortHash} for ${tx.amount.toString()} units to ${tx.recipient}`;
-};
-
-/**
- * Delay execution for network request throttling
- */
-export const sleep = (ms: number): Promise<void> => {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  const ethRegex = /^0x[a-fA-F0-9]{40}$/;
+  return ethRegex.test(address);
 };
