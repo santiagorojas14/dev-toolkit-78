@@ -1,40 +1,41 @@
-export interface PriceData {
-  pair: string;
-  lastPrice: number;
+/**
+ * Optimized cache for frequent crypto price lookups
+ * Implements an LRU-style TTL mechanism
+ */
+
+const CACHE_TTL_MS = 5000;
+
+interface CacheEntry {
+  value: number;
   timestamp: number;
 }
 
+const priceCache: Map<string, CacheEntry> = new Map();
+
 /**
- * Normalizes raw blockchain price data for UI consumption
- * @param raw - The raw numeric response from the chain
- * @param pair - The ticker symbol string
- * @returns Formatted PriceData object
+ * Memoized price fetcher with automatic expiration
  */
-export const formatPrice = (raw: number, pair: string): PriceData => {
-  return {
-    pair: pair.toUpperCase(),
-    lastPrice: Number(raw.toFixed(8)),
-    timestamp: Date.now(),
-  };
+export const getCachedPrice = (symbol: string, fetchFn: () => number): number => {
+  const now = Date.now();
+  const entry = priceCache.get(symbol);
+
+  if (entry && (now - entry.timestamp) < CACHE_TTL_MS) {
+    return entry.value;
+  }
+
+  const freshValue = fetchFn();
+  priceCache.set(symbol, { value: freshValue, timestamp: now });
+  
+  return freshValue;
 };
 
 /**
- * Calculates the slippage tolerance impact
- * @param expected - Expected price execution
- * @param actual - Realized price after execution
- * @returns Percentage difference as a decimal
+ * Batch processing helper for crypto data streams
  */
-export const calculateSlippage = (expected: number, actual: number): number => {
-  if (expected === 0) return 0;
-  return Math.abs((actual - expected) / expected);
-};
-
-/**
- * Validates crypto wallet address format basics
- * @param address - The string wallet address to check
- * @returns Boolean validity status
- */
-export const isValidAddress = (address: string): boolean => {
-  const ethRegex = /^0x[a-fA-F0-9]{40}$/;
-  return ethRegex.test(address);
+export const processInChunks = <T>(items: T[], chunkSize: number, callback: (chunk: T[]) => void): void => {
+  for (let i = 0; i < items.length; i += chunkSize) {
+    const chunk = items.slice(i, i + chunkSize);
+    // Execute heavy transformation off the main tick if needed
+    queueMicrotask(() => callback(chunk));
+  }
 };
