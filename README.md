@@ -1,15 +1,15 @@
 # dev-toolkit-78
 
-A high-performance TypeScript utility library designed to streamline blockchain interaction and cryptographic data handling. It provides a robust, type-safe foundation for developers building decentralized applications on EVM-compatible networks.
+`dev-toolkit-78` is a high-performance TypeScript library designed to streamline blockchain interaction and cryptographic utility tasks. It provides a robust, type-safe interface for managing wallet connections, transaction signing, and real-time on-chain data retrieval.
 
-### Features
+## Features
 
-*   **Ethers.js Abstractions:** Simplified wrappers for contract deployment, transaction signing, and gas estimation to reduce boilerplate code.
-*   **Wallet Integration:** Built-in hooks for secure mnemonic generation and encrypted keystore management.
-*   **Unit Conversion Utilities:** Precision-focused helpers for Wei/Ether conversions and high-accuracy fixed-point arithmetic to prevent floating-point errors.
-*   **Event Monitoring:** Optimized event listener patterns for real-time indexing of on-chain logs and state changes.
+*   **EVM-Compatible Provider Wrapper:** Simplifies asynchronous RPC calls with built-in retry logic and automatic gas estimation.
+*   **Secure Signer Utilities:** Type-safe abstractions for hardware wallet integration and local private key management using AES-256 encryption.
+*   **Modular Webhooks:** Real-time event listeners for smart contract state changes, ensuring your application stays synchronized with the network.
+*   **Zero-Dependency Core:** Lightweight architecture designed for minimal footprint in edge-compute or serverless environments.
 
-### Installation
+## Installation
 
 Install the package via npm or yarn:
 
@@ -19,33 +19,36 @@ npm install dev-toolkit-78
 yarn add dev-toolkit-78
 ```
 
-Ensure your project has `ethers` installed as a peer dependency:
+## Basic Usage
 
-```bash
-npm install ethers
-```
-
-### Basic Usage
-
-Import the required modules to initialize a provider and execute a basic balance lookup:
+The toolkit follows a functional design pattern to maintain strict type safety across your cryptographic operations.
 
 ```typescript
-import { WalletToolkit } from 'dev-toolkit-78';
-import { ethers } from 'ethers';
+import { WalletManager, TransactionEngine } from 'dev-toolkit-78';
 
-const provider = new ethers.JsonRpcProvider('https://mainnet.infura.io/v3/YOUR_KEY');
-const toolkit = new WalletToolkit(provider);
+const wallet = new WalletManager({ providerUrl: 'https://mainnet.infura.io/v3/...' });
 
-async function getBalance(address: string) {
-  const balance = await toolkit.getFormattedBalance(address);
-  console.log(`Address ${address} holds ${balance} ETH`);
+async function executeSwap(amount: string) {
+  const signer = await wallet.connect('0xYourPrivateKey');
+  const engine = new TransactionEngine(signer);
+
+  const tx = await engine.buildSwap({
+    from: 'USDC',
+    to: 'ETH',
+    amount: amount
+  });
+
+  const receipt = await tx.send();
+  console.log(`Transaction successful: ${receipt.hash}`);
 }
-
-getBalance('0x742d35Cc6634C0532925a3b844Bc454e4438f44e');
 ```
 
-### License
+## Contributing
+
+We welcome contributions to `dev-toolkit-78`. Please ensure all new modules pass the existing test suite and adhere to the TypeScript strict configuration provided in the repository.
+
+## License
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Distributed under the MIT License. See `LICENSE` for more information.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
