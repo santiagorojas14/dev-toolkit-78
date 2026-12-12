@@ -1,41 +1,37 @@
-/**
- * Optimized cache for frequent crypto price lookups
- * Implements an LRU-style TTL mechanism
- */
-
-const CACHE_TTL_MS = 5000;
-
-interface CacheEntry {
-  value: number;
+export interface PriceData {
+  symbol: string;
+  price: number;
   timestamp: number;
 }
 
-const priceCache: Map<string, CacheEntry> = new Map();
-
 /**
- * Memoized price fetcher with automatic expiration
+ * Normalizes raw websocket price updates
+ * Ensures numeric precision and integrity
  */
-export const getCachedPrice = (symbol: string, fetchFn: () => number): number => {
-  const now = Date.now();
-  const entry = priceCache.get(symbol);
-
-  if (entry && (now - entry.timestamp) < CACHE_TTL_MS) {
-    return entry.value;
+export const formatPriceUpdate = (raw: any): PriceData => {
+  if (!raw || typeof raw.p !== 'string' || !raw.s) {
+    throw new Error('Invalid crypto market data structure');
   }
 
-  const freshValue = fetchFn();
-  priceCache.set(symbol, { value: freshValue, timestamp: now });
-  
-  return freshValue;
+  return {
+    symbol: String(raw.s).toUpperCase(),
+    price: parseFloat(raw.p),
+    timestamp: Date.now(),
+  };
 };
 
 /**
- * Batch processing helper for crypto data streams
+ * Calculates percentage change between two values
+ * Used for tracking volatile asset movements
  */
-export const processInChunks = <T>(items: T[], chunkSize: number, callback: (chunk: T[]) => void): void => {
-  for (let i = 0; i < items.length; i += chunkSize) {
-    const chunk = items.slice(i, i + chunkSize);
-    // Execute heavy transformation off the main tick if needed
-    queueMicrotask(() => callback(chunk));
-  }
+export const calculateChange = (current: number, previous: number): number => {
+  if (previous === 0) return 0;
+  return ((current - previous) / previous) * 100;
+};
+
+/**
+ * Sanitizes crypto pair strings (e.g. BTCUSDT)
+ */
+export const sanitizeSymbol = (symbol: string): string => {
+  return symbol.replace(/[^A-Z0-9]/g, '').toUpperCase();
 };
