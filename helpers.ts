@@ -1,37 +1,39 @@
-export interface PriceData {
-  symbol: string;
-  price: number;
-  timestamp: number;
+export class CryptoError extends Error {
+  constructor(public message: string, public code: string) {
+    super(message);
+    this.name = 'CryptoError';
+  }
 }
 
 /**
- * Normalizes raw websocket price updates
- * Ensures numeric precision and integrity
+ * Safely parses raw network responses into expected types.
  */
-export const formatPriceUpdate = (raw: any): PriceData => {
-  if (!raw || typeof raw.p !== 'string' || !raw.s) {
-    throw new Error('Invalid crypto market data structure');
+export function safeJsonParse<T>(data: string): T {
+  try {
+    return JSON.parse(data) as T;
+  } catch (error) {
+    throw new CryptoError('Malformed JSON payload received', 'PARSE_ERR');
   }
-
-  return {
-    symbol: String(raw.s).toUpperCase(),
-    price: parseFloat(raw.p),
-    timestamp: Date.now(),
-  };
-};
+}
 
 /**
- * Calculates percentage change between two values
- * Used for tracking volatile asset movements
+ * Validates transaction hex strings for protocol integrity.
  */
-export const calculateChange = (current: number, previous: number): number => {
-  if (previous === 0) return 0;
-  return ((current - previous) / previous) * 100;
-};
+export function validateHex(input: string): boolean {
+  if (!input || typeof input !== 'string') return false;
+  const hexRegex = /^[0-9a-fA-F]+$/;
+  return hexRegex.test(input) && input.length % 2 === 0;
+}
 
 /**
- * Sanitizes crypto pair strings (e.g. BTCUSDT)
+ * Wraps async calls with basic circuit breaker logic.
  */
-export const sanitizeSymbol = (symbol: string): string => {
-  return symbol.replace(/[^A-Z0-9]/g, '').toUpperCase();
-};
+export async function handleRequest<T>(fn: () => Promise<T>): Promise<T | null> {
+  try {
+    return await fn();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown network failure';
+    console.error(`[dev-toolkit-78] Request execution error: ${message}`);
+    return null;
+  }
+}
