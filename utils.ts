@@ -1,35 +1,38 @@
-import winston from 'winston';
-import 'winston-daily-rotate-file';
+import { BigNumber } from 'ethers';
 
 /**
- * Configuration for dev-toolkit-78 logging.
- * Rotates files daily, keeps 14 days of logs.
+ * Formats token amounts for display in UI
+ * Scales based on defined token decimals
  */
-export const logger = winston.createLogger({
-  level: 'info',
-  format: winston.format.combine(
-    winston.format.timestamp(),
-    winston.format.json()
-  ),
-  transports: [
-    new winston.transports.Console(),
-    new winston.transports.DailyRotateFile({
-      filename: 'logs/crypto-%DATE%.log',
-      datePattern: 'YYYY-MM-DD',
-      zippedArchive: true,
-      maxSize: '20m',
-      maxFiles: '14d'
-    })
-  ]
-});
+export const formatUnits = (value: string | BigNumber, decimals: number = 18): string => {
+  const bn = BigNumber.from(value);
+  const divisor = BigNumber.from(10).pow(decimals);
+  return (bn.div(divisor)).toString();
+};
 
-export interface LogMetadata {
-  asset?: string;
-  txHash?: string;
-  status: 'success' | 'failure' | 'pending';
-  [key: string]: unknown;
-}
+/**
+ * Sanitizes crypto wallet addresses
+ * Ensures consistent lowercase checksum format
+ */
+export const sanitizeAddress = (address: string): string => {
+  if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
+    throw new Error('Invalid wallet address format');
+  }
+  return address.toLowerCase();
+};
 
-export const logTrade = (message: string, meta: LogMetadata): void => {
-  logger.info(message, meta);
+/**
+ * Calculates percentage slippage between two amounts
+ */
+export const calculateSlippage = (expected: string, actual: string): number => {
+  const exp = parseFloat(expected);
+  const act = parseFloat(actual);
+  return ((exp - act) / exp) * 100;
+};
+
+/**
+ * Sleep utility for rate limiting requests
+ */
+export const delay = (ms: number): Promise<void> => {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 };
