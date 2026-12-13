@@ -1,30 +1,41 @@
-import winston from 'winston';
-import 'winston-daily-rotate-file';
-import path from 'path';
+export class CryptoServiceError extends Error {
+  constructor(public message: string, public code: string, public retryable: boolean = false) {
+    super(message);
+    this.name = 'CryptoServiceError';
+  }
+}
 
-/**
- * logger setup for dev-toolkit-78 crypto services
- * rotation configured for daily logs with 14 day retention
- */
-export const logger = winston.createLogger({
-  level: process.env.LOG_LEVEL || 'info',
-  format: winston.format.combine(
-    winston.format.timestamp(),
-    winston.format.json()
-  ),
-  transports: [
-    new winston.transports.Console(),
-    new winston.transports.DailyRotateFile({
-      dirname: path.join(__dirname, '../logs'),
-      filename: 'crypto-service-%DATE%.log',
-      datePattern: 'YYYY-MM-DD',
-      zippedArchive: true,
-      maxSize: '20m',
-      maxFiles: '14d'
-    })
-  ]
-});
+export interface TransactionResult {
+  txHash: string;
+  status: 'confirmed' | 'failed';
+}
 
-export const logMarketEvent = (pair: string, price: number) => {
-  logger.info('market price update', { pair, price, timestamp: Date.now() });
-};
+export async function broadcastTransaction(signedTx: string): Promise<TransactionResult> {
+  try {
+    const response = await fetch('/api/v1/broadcast', {
+      method: 'POST',
+      body: JSON.stringify({ tx: signedTx }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      const isRetryable = response.status >= 500 || response.status === 429;
+      throw new CryptoServiceError(
+        errorData.message || 'Broadcast failed',
+        `ERR_${response.status}`,
+        isRetryable
+      );
+    }
+
+    return await response.json();
+  } catch (err) {
+    if (err instanceof CryptoServiceError) throw err;
+    
+    // Handle network timeout or DNS failures as non-critical retryable errors
+    throw new CryptoServiceError(
+      'Network connectivity issue',
+      'NETWORK_FAILURE',
+      true
+    );
+  }
+}
