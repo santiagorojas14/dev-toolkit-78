@@ -1,33 +1,34 @@
-export interface WalletAddress {
-  address: string;
-  network: 'ethereum' | 'solana' | 'bitcoin';
-  isHardware: boolean;
+export type ChainId = 'ethereum' | 'solana' | 'polygon' | 'arbitrum';
+
+export interface TokenAmount {
+  raw: string;
+  decimals: number;
+  formatted: number;
+  symbol: string;
 }
 
-export interface TransactionRecord {
-  id: string;
+export interface CryptoTransaction {
+  txHash: string;
+  chain: ChainId;
   sender: string;
   recipient: string;
-  amount: bigint;
+  amount: TokenAmount;
   timestamp: number;
-  status: 'pending' | 'confirmed' | 'failed';
+  fee: TokenAmount;
 }
 
-export interface MarketPrice {
-  symbol: string;
-  priceUsd: number;
-  volume24h: number;
+export interface WalletPortfolio {
+  address: string;
+  chain: ChainId;
+  totalValueUsd: number;
+  tokens: TokenAmount[];
   lastUpdated: Date;
 }
 
-export type NetworkConfig = {
-  rpcUrl: string;
-  chainId: number;
-  explorerUrl: string;
-};
-
-export type CryptoAsset = {
-  ticker: string;
-  decimals: number;
-  contractAddress?: string;
+export type PriceFeedData = {
+  [symbol: string]: {
+    priceUsd: number;
+    change24h: number;
+    source: string;
+  };
 };
