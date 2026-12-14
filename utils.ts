@@ -1,38 +1,33 @@
-import { BigNumber } from 'ethers';
+export interface RetryConfig {
+  maxAttempts: number;
+  delayMs: number;
+  backoffFactor: number;
+}
 
-/**
- * Formats token amounts for display in UI
- * Scales based on defined token decimals
- */
-export const formatUnits = (value: string | BigNumber, decimals: number = 18): string => {
-  const bn = BigNumber.from(value);
-  const divisor = BigNumber.from(10).pow(decimals);
-  return (bn.div(divisor)).toString();
+export const DEFAULT_RETRY_CONFIG: RetryConfig = {
+  maxAttempts: 3,
+  delayMs: 1000,
+  backoffFactor: 2,
 };
 
-/**
- * Sanitizes crypto wallet addresses
- * Ensures consistent lowercase checksum format
- */
-export const sanitizeAddress = (address: string): string => {
-  if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
-    throw new Error('Invalid wallet address format');
+export async function withRetry<T>(
+  operation: () => Promise<T>,
+  config: RetryConfig = DEFAULT_RETRY_CONFIG
+): Promise<T> {
+  let attempt = 1;
+  let currentDelay = config.delayMs;
+
+  while (true) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (attempt >= config.maxAttempts) {
+        throw new Error(`Operation failed after ${attempt} attempts. Last error: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      
+      await new Promise((resolve) => setTimeout(resolve, currentDelay));
+      attempt++;
+      currentDelay *= config.backoffFactor;
+    }
   }
-  return address.toLowerCase();
-};
-
-/**
- * Calculates percentage slippage between two amounts
- */
-export const calculateSlippage = (expected: string, actual: string): number => {
-  const exp = parseFloat(expected);
-  const act = parseFloat(actual);
-  return ((exp - act) / exp) * 100;
-};
-
-/**
- * Sleep utility for rate limiting requests
- */
-export const delay = (ms: number): Promise<void> => {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-};
+}
