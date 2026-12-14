@@ -1,39 +1,49 @@
-export class CryptoError extends Error {
-  constructor(public message: string, public code: string) {
-    super(message);
-    this.name = 'CryptoError';
+import * as fs from 'fs';
+import * as path from 'path';
+
+export interface LoggerConfig {
+  logDir: string;
+  maxFileSizeMb: number;
+  maxFiles: number;
+}
+
+export class CryptoLogger {
+  private logFilePath: string;
+  private config: LoggerConfig;
+
+  constructor(config: LoggerConfig) {
+    this.config = config;
+    if (!fs.existsSync(this.config.logDir)) {
+      fs.mkdirSync(this.config.logDir, { recursive: true });
+    }
+    this.logFilePath = path.join(this.config.logDir, 'node_operations.log');
   }
-}
 
-/**
- * Safely parses raw network responses into expected types.
- */
-export function safeJsonParse<T>(data: string): T {
-  try {
-    return JSON.parse(data) as T;
-  } catch (error) {
-    throw new CryptoError('Malformed JSON payload received', 'PARSE_ERR');
+  private checkRotation(): void {
+    if (!fs.existsSync(this.logFilePath)) return;
+    const stats = fs.statSync(this.logFilePath);
+    const fileSizeMb = stats.size / (1024 * 1024);
+
+    if (fileSizeMb >= this.config.maxFileSizeMb) {
+      for (let i = this.config.maxFiles - 1; i >= 1; i--) {
+        const currentFile = `${this.logFilePath}.${i}`;
+        const nextFile = `${this.logFilePath}.${i + 1}`;
+        if (fs.existsSync(currentFile)) {
+          if (i === this.config.maxFiles - 1) {
+            fs.unlinkSync(currentFile);
+          } else {
+            fs.renameSync(currentFile, nextFile);
+          }
+        }
+      }
+      fs.renameSync(this.logFilePath, `${this.logFilePath}.1`);
+    }
   }
-}
 
-/**
- * Validates transaction hex strings for protocol integrity.
- */
-export function validateHex(input: string): boolean {
-  if (!input || typeof input !== 'string') return false;
-  const hexRegex = /^[0-9a-fA-F]+$/;
-  return hexRegex.test(input) && input.length % 2 === 0;
-}
-
-/**
- * Wraps async calls with basic circuit breaker logic.
- */
-export async function handleRequest<T>(fn: () => Promise<T>): Promise<T | null> {
-  try {
-    return await fn();
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown network failure';
-    console.error(`[dev-toolkit-78] Request execution error: ${message}`);
-    return null;
+  public log(level: 'INFO' | 'WARN' | 'ERROR', txHash: string, message: string): void {
+    this.checkRotation();
+    const timestamp = new Date().toISOString();
+    const logEntry = `[${timestamp}] [${level}] [Tx: ${txHash}] ${message}\n`;
+    fs.appendFileSync(this.logFilePath, logEntry, { encoding: 'utf8' });
   }
 }
