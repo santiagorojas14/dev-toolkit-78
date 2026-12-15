@@ -1,33 +1,45 @@
-export interface RetryConfig {
-  maxAttempts: number;
-  delayMs: number;
-  backoffFactor: number;
+export interface TokenPriceRecord {
+  symbol: string;
+  priceUsd: number;
+  timestamp: number;
 }
 
-export const DEFAULT_RETRY_CONFIG: RetryConfig = {
-  maxAttempts: 3,
-  delayMs: 1000,
-  backoffFactor: 2,
-};
+export interface NormalizedPriceData {
+  baseSymbol: string;
+  averagePrice: number;
+  sourcesCount: number;
+  lastUpdated: string;
+}
 
-export async function withRetry<T>(
-  operation: () => Promise<T>,
-  config: RetryConfig = DEFAULT_RETRY_CONFIG
-): Promise<T> {
-  let attempt = 1;
-  let currentDelay = config.delayMs;
+export function normalizeTokenPrices(
+  records: TokenPriceRecord[],
+  targetSymbol: string
+): NormalizedPriceData | null {
+  const filtered = records.filter(
+    (r) => r.symbol.toUpperCase() === targetSymbol.toUpperCase()
+  );
 
-  while (true) {
-    try {
-      return await operation();
-    } catch (error) {
-      if (attempt >= config.maxAttempts) {
-        throw new Error(`Operation failed after ${attempt} attempts. Last error: ${error instanceof Error ? error.message : String(error)}`);
-      }
-      
-      await new Promise((resolve) => setTimeout(resolve, currentDelay));
-      attempt++;
-      currentDelay *= config.backoffFactor;
-    }
+  if (filtered.length === 0) {
+    return null;
   }
+
+  const totalPrice = filtered.reduce((acc, curr) => acc + curr.priceUsd, 0);
+  const averagePrice = totalPrice / filtered.length;
+  const latestTimestamp = Math.max(...filtered.map((r) => r.timestamp));
+
+  return {
+    baseSymbol: targetSymbol.toUpperCase(),
+    averagePrice: Number(averagePrice.toFixed(6)),
+    sourcesCount: filtered.length,
+    lastUpdated: new Date(latestTimestamp).toISOString(),
+  };
+}
+
+export function calculateImpermanentLoss(
+  initialPriceRatio: number,
+  currentPriceRatio: number
+): number {
+  const priceRatioDelta = Math.sqrt(currentPriceRatio / initialPriceRatio);
+  const il = (2 * priceRatioDelta) / (1 + currentPriceRatio / initialPriceRatio) - 1;
+  return Number(il.toFixed(4));
 }
