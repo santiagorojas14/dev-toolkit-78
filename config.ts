@@ -1,30 +1,27 @@
-export interface CacheConfig {
-  ttl: number;
-  maxSize: number;
+import {readFileSync} from 'fs';
+
+export interface RpcConfig {
+  endpoint: string;
+  timeoutMs: number;
+  maxRetries: number;
 }
 
-/**
- * optimized configuration for crypto data retrieval
- * utilizes lru caching strategy to reduce rpc calls
- */
-export const CACHE_DEFAULTS: CacheConfig = {
-  ttl: 60000,
-  maxSize: 1000,
-};
-
-export const RPC_ENDPOINTS = [
-  'https://mainnet.infura.io/v3/default',
-  'https://cloudflare-eth.com',
-];
-
-export const getOptimalConfig = (latencyThreshold: number): CacheConfig => {
-  // aggressive caching for high-latency environments
-  if (latencyThreshold > 500) {
+export function loadRpcConfig(envPath: string = './config.json'): RpcConfig {
+  try {
+    const raw = readFileSync(envPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    
+    if (!parsed.endpoint || typeof parsed.endpoint !== 'string') {
+      throw new Error('Invalid or missing RPC endpoint in configuration');
+    }
+    
     return {
-      ttl: 30000,
-      maxSize: 500,
+      endpoint: parsed.endpoint,
+      timeoutMs: Number(parsed.timeoutMs) || 5000,
+      maxRetries: Number(parsed.maxRetries) || 3,
     };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown parsing error';
+    throw new Error(`Failed to load crypto toolkit configuration: ${message}`);
   }
-
-  return CACHE_DEFAULTS;
-};
+}
