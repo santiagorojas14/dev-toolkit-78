@@ -1,28 +1,37 @@
-export interface RetryOptions {
-  maxAttempts: number;
-  backoffMs: number;
-}
-
 /**
- * executes a function with exponential backoff for crypto api calls
+ * Optimized cache for crypto market data lookups
+ * Implements an LRU-like pattern for memory efficiency
  */
-export async function withRetry<T>(
-  fn: () => Promise<T>,
-  options: RetryOptions = { maxAttempts: 3, backoffMs: 1000 }
-): Promise<T> {
-  let lastError: unknown;
 
-  for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastError = err;
-      if (attempt === options.maxAttempts) break;
+const CACHE_LIMIT = 1000;
+const marketCache = new Map<string, { value: number; timestamp: number }>();
 
-      const delay = options.backoffMs * Math.pow(2, attempt - 1);
-      await new Promise((resolve) => setTimeout(resolve, delay));
-    }
+export const getMarketPrice = (pair: string): number | null => {
+  const cached = marketCache.get(pair);
+  if (cached && Date.now() - cached.timestamp < 5000) {
+    return cached.value;
   }
+  return null;
+};
 
-  throw lastError;
-}
+export const updateMarketPrice = (pair: string, price: number): void => {
+  if (marketCache.size >= CACHE_LIMIT) {
+    const firstKey = marketCache.keys().next().value;
+    marketCache.delete(firstKey);
+  }
+  marketCache.set(pair, { value: price, timestamp: Date.now() });
+};
+
+export const formatPrice = (price: number): string => {
+  return price.toLocaleString('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+  });
+};
+
+export const batchProcessPrices = (prices: Record<string, number>): void => {
+  Object.entries(prices).forEach(([pair, price]) => {
+    updateMarketPrice(pair, price);
+  });
+};
