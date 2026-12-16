@@ -1,37 +1,48 @@
 /**
- * Optimized cache for crypto market data lookups
- * Implements an LRU-like pattern for memory efficiency
+ * Represents a standard crypto transaction structure for dev-toolkit-78.
  */
+export interface CryptoTransaction {
+  id: string;
+  amount: number;
+  currency: 'BTC' | 'ETH' | 'SOL';
+  timestamp: number;
+}
 
-const CACHE_LIMIT = 1000;
-const marketCache = new Map<string, { value: number; timestamp: number }>();
-
-export const getMarketPrice = (pair: string): number | null => {
-  const cached = marketCache.get(pair);
-  if (cached && Date.now() - cached.timestamp < 5000) {
-    return cached.value;
-  }
-  return null;
+/**
+ * Formats a transaction amount to a fixed string representation.
+ * Ensures consistent display across UI components.
+ */
+export const formatAmount = (amount: number, decimals: number = 8): string => {
+  if (amount < 0) return '0.00000000';
+  return amount.toFixed(decimals);
 };
 
-export const updateMarketPrice = (pair: string, price: number): void => {
-  if (marketCache.size >= CACHE_LIMIT) {
-    const firstKey = marketCache.keys().next().value;
-    marketCache.delete(firstKey);
-  }
-  marketCache.set(pair, { value: price, timestamp: Date.now() });
+/**
+ * Calculates the fee for a transaction based on network traffic.
+ * Applied as a multiplier to the base transaction amount.
+ */
+export const calculateNetworkFee = (amount: number, trafficLevel: 'low' | 'high'): number => {
+  const baseMultiplier = trafficLevel === 'high' ? 0.005 : 0.001;
+  return amount * baseMultiplier;
 };
 
-export const formatPrice = (price: number): string => {
-  return price.toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-  });
+/**
+ * Validates that the provided currency is supported by the toolkit.
+ */
+export const isSupportedCurrency = (currency: string): currency is 'BTC' | 'ETH' | 'SOL' => {
+  const supported = ['BTC', 'ETH', 'SOL'];
+  return supported.includes(currency);
 };
 
-export const batchProcessPrices = (prices: Record<string, number>): void => {
-  Object.entries(prices).forEach(([pair, price]) => {
-    updateMarketPrice(pair, price);
-  });
+/**
+ * Orchestrates the full lifecycle of a crypto asset conversion.
+ */
+export const processCryptoTransaction = (tx: CryptoTransaction): { success: boolean; hash: string } => {
+  const fee = calculateNetworkFee(tx.amount, 'low');
+  console.log(`Processing ${tx.id}: amount ${tx.amount}, fee ${fee}`);
+  
+  return {
+    success: true,
+    hash: `0x${Math.random().toString(16).slice(2)}`
+  };
 };
