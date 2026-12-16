@@ -1,41 +1,39 @@
-export class CryptoServiceError extends Error {
-  constructor(public message: string, public code: string, public retryable: boolean = false) {
-    super(message);
-    this.name = 'CryptoServiceError';
+import { ethers } from 'ethers';
+
+/**
+ * Formats a crypto amount to a readable string
+ */
+export const formatUnits = (value: string | bigint, decimals: number = 18): string => {
+  return ethers.formatUnits(value, decimals);
+};
+
+/**
+ * Normalizes address to lowercase for consistency
+ */
+export const normalizeAddress = (address: string): string => {
+  if (!ethers.isAddress(address)) {
+    throw new Error(`Invalid address format: ${address}`);
   }
-}
+  return address.toLowerCase();
+};
 
-export interface TransactionResult {
-  txHash: string;
-  status: 'confirmed' | 'failed';
-}
+/**
+ * Calculates token value in base units
+ */
+export const parseToBigInt = (amount: string, decimals: number = 18): bigint => {
+  return ethers.parseUnits(amount, decimals);
+};
 
-export async function broadcastTransaction(signedTx: string): Promise<TransactionResult> {
-  try {
-    const response = await fetch('/api/v1/broadcast', {
-      method: 'POST',
-      body: JSON.stringify({ tx: signedTx }),
-    });
+/**
+ * Validates transaction hash format
+ */
+export const isValidTxHash = (hash: string): boolean => {
+  return /^0x([A-Fa-f0-9]{64})$/.test(hash);
+};
 
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      const isRetryable = response.status >= 500 || response.status === 429;
-      throw new CryptoServiceError(
-        errorData.message || 'Broadcast failed',
-        `ERR_${response.status}`,
-        isRetryable
-      );
-    }
-
-    return await response.json();
-  } catch (err) {
-    if (err instanceof CryptoServiceError) throw err;
-    
-    // Handle network timeout or DNS failures as non-critical retryable errors
-    throw new CryptoServiceError(
-      'Network connectivity issue',
-      'NETWORK_FAILURE',
-      true
-    );
-  }
-}
+/**
+ * Sleep utility for rate-limited crypto APIs
+ */
+export const delay = (ms: number): Promise<void> => {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+};
