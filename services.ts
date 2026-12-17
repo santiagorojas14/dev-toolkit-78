@@ -1,39 +1,32 @@
 import { ethers } from 'ethers';
 
-/**
- * Formats a crypto amount to a readable string
- */
-export const formatUnits = (value: string | bigint, decimals: number = 18): string => {
-  return ethers.formatUnits(value, decimals);
-};
+interface ChainConfig {
+  rpcUrl: string;
+  chainId: number;
+}
 
-/**
- * Normalizes address to lowercase for consistency
- */
-export const normalizeAddress = (address: string): string => {
-  if (!ethers.isAddress(address)) {
-    throw new Error(`Invalid address format: ${address}`);
+export class CryptoService {
+  private provider: ethers.JsonRpcProvider;
+
+  constructor(config: ChainConfig) {
+    this.provider = new ethers.JsonRpcProvider(config.rpcUrl);
   }
-  return address.toLowerCase();
-};
 
-/**
- * Calculates token value in base units
- */
-export const parseToBigInt = (amount: string, decimals: number = 18): bigint => {
-  return ethers.parseUnits(amount, decimals);
-};
+  public async getBalance(address: string): Promise<string> {
+    try {
+      const balance = await this.provider.getBalance(address);
+      return ethers.formatEther(balance);
+    } catch (error) {
+      console.error('Balance retrieval failed:', error);
+      return '0.0';
+    }
+  }
 
-/**
- * Validates transaction hash format
- */
-export const isValidTxHash = (hash: string): boolean => {
-  return /^0x([A-Fa-f0-9]{64})$/.test(hash);
-};
+  public async getBlockNumber(): Promise<number> {
+    return await this.provider.getBlockNumber();
+  }
+}
 
-/**
- * Sleep utility for rate-limited crypto APIs
- */
-export const delay = (ms: number): Promise<void> => {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+export const createService = (rpc: string, chainId: number): CryptoService => {
+  return new CryptoService({ rpcUrl: rpc, chainId });
 };
