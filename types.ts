@@ -1,47 +1,35 @@
-/**
- * Represents the core asset configuration for dev-toolkit-78
- */
-export interface AssetConfig {
-  readonly symbol: string;
-  readonly chainId: number;
-  readonly decimals: number;
-  readonly address: `0x${string}`;
+export type CryptoErrorCode = 
+  | 'INSUFFICIENT_FUNDS'
+  | 'NETWORK_TIMEOUT'
+  | 'INVALID_SIGNATURE'
+  | 'RATE_LIMIT_EXCEEDED'
+  | 'UNKNOWN_ERROR';
+
+export interface CryptoError extends Error {
+  code: CryptoErrorCode;
+  retryable: boolean;
+  timestamp: number;
 }
 
-/**
- * Standardized response for price oracle queries
- */
-export interface PriceUpdate {
-  readonly asset: string;
-  readonly price: bigint;
-  readonly timestamp: number;
-  readonly signature: string;
-}
+export const createCryptoError = (
+  message: string, 
+  code: CryptoErrorCode,
+  retryable: boolean = false
+): CryptoError => {
+  const error = new Error(message) as CryptoError;
+  error.code = code;
+  error.retryable = retryable;
+  error.timestamp = Date.now();
+  return error;
+};
 
-/**
- * Transaction status constants for wallet interactions
- */
-export enum TxStatus {
-  PENDING = 'PENDING',
-  CONFIRMED = 'CONFIRMED',
-  FAILED = 'FAILED',
-}
+export type ServiceResponse<T> = 
+  | { success: true; data: T }
+  | { success: false; error: CryptoError };
 
-/**
- * Unified interface for crypto network events
- */
-export interface NetworkEvent {
-  readonly type: 'transfer' | 'approval' | 'mint';
-  readonly hash: `0x${string}`;
-  readonly sender: `0x${string}`;
-  readonly amount: bigint;
-  readonly status: TxStatus;
-}
-
-export type Nullable<T> = T | null | undefined;
-
-export interface ProviderOptions {
-  readonly rpcUrl: string;
-  readonly timeoutMs: number;
-  readonly retries: number;
-}
+export const isRetryable = (error: unknown): boolean => {
+  if (error && typeof error === 'object' && 'retryable' in error) {
+    return (error as CryptoError).retryable;
+  }
+  return false;
+};
