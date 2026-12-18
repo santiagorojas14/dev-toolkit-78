@@ -1,54 +1,47 @@
 /**
- * Crypto asset interface for dev-toolkit-78
+ * Represents the core asset configuration for dev-toolkit-78
  */
-export interface CryptoAsset {
-  id: string;
-  symbol: string;
-  priceUsd: number;
-  marketCap: number;
-  lastUpdated: Date;
+export interface AssetConfig {
+  readonly symbol: string;
+  readonly chainId: number;
+  readonly decimals: number;
+  readonly address: `0x${string}`;
 }
 
 /**
- * Configuration for blockchain network interaction
+ * Standardized response for price oracle queries
  */
-export interface NetworkConfig {
-  rpcUrl: string;
-  chainId: number;
-  timeoutMs: number;
-  retryAttempts: number;
+export interface PriceUpdate {
+  readonly asset: string;
+  readonly price: bigint;
+  readonly timestamp: number;
+  readonly signature: string;
 }
 
 /**
- * Status responses for toolkit operations
+ * Transaction status constants for wallet interactions
  */
-export type TransactionStatus = 'pending' | 'confirmed' | 'failed' | 'reverted';
-
-/**
- * Generic wrapper for API responses in crypto services
- */
-export interface ApiResponse<T> {
-  data: T;
-  error: string | null;
-  timestamp: number;
+export enum TxStatus {
+  PENDING = 'PENDING',
+  CONFIRMED = 'CONFIRMED',
+  FAILED = 'FAILED',
 }
 
 /**
- * Wallet provider types supported by the toolkit
+ * Unified interface for crypto network events
  */
-export enum WalletProvider {
-  MetaMask = 'metamask',
-  Ledger = 'ledger',
-  Trezor = 'trezor',
-  WalletConnect = 'walletconnect'
+export interface NetworkEvent {
+  readonly type: 'transfer' | 'approval' | 'mint';
+  readonly hash: `0x${string}`;
+  readonly sender: `0x${string}`;
+  readonly amount: bigint;
+  readonly status: TxStatus;
 }
 
-/**
- * Detailed balance information for specific assets
- */
-export interface AssetBalance {
-  assetId: string;
-  balance: string;
-  decimals: number;
-  formatted: string;
+export type Nullable<T> = T | null | undefined;
+
+export interface ProviderOptions {
+  readonly rpcUrl: string;
+  readonly timeoutMs: number;
+  readonly retries: number;
 }
