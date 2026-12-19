@@ -1,49 +1,37 @@
-import * as fs from 'fs';
-import * as path from 'path';
-
-export interface LoggerConfig {
-  logDir: string;
-  maxFileSizeMb: number;
-  maxFiles: number;
+interface CryptoPrice {
+  symbol: string;
+  price: number;
+  timestamp: number;
 }
 
-export class CryptoLogger {
-  private logFilePath: string;
-  private config: LoggerConfig;
-
-  constructor(config: LoggerConfig) {
-    this.config = config;
-    if (!fs.existsSync(this.config.logDir)) {
-      fs.mkdirSync(this.config.logDir, { recursive: true });
-    }
-    this.logFilePath = path.join(this.config.logDir, 'node_operations.log');
+/**
+ * Formats raw API response into a standardized object
+ * Handles string-to-number parsing for precision
+ */
+export const formatPriceData = (data: any): CryptoPrice => {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Invalid crypto data format');
   }
 
-  private checkRotation(): void {
-    if (!fs.existsSync(this.logFilePath)) return;
-    const stats = fs.statSync(this.logFilePath);
-    const fileSizeMb = stats.size / (1024 * 1024);
+  return {
+    symbol: String(data.s || data.symbol).toUpperCase(),
+    price: parseFloat(data.p || data.price),
+    timestamp: data.t || Date.now(),
+  };
+};
 
-    if (fileSizeMb >= this.config.maxFileSizeMb) {
-      for (let i = this.config.maxFiles - 1; i >= 1; i--) {
-        const currentFile = `${this.logFilePath}.${i}`;
-        const nextFile = `${this.logFilePath}.${i + 1}`;
-        if (fs.existsSync(currentFile)) {
-          if (i === this.config.maxFiles - 1) {
-            fs.unlinkSync(currentFile);
-          } else {
-            fs.renameSync(currentFile, nextFile);
-          }
-        }
-      }
-      fs.renameSync(this.logFilePath, `${this.logFilePath}.1`);
-    }
-  }
+/**
+ * Calculates percentage change between two price points
+ * Returns null if the initial price is zero to avoid Infinity
+ */
+export const calculateChange = (initial: number, current: number): number | null => {
+  if (initial === 0) return null;
+  return ((current - initial) / initial) * 100;
+};
 
-  public log(level: 'INFO' | 'WARN' | 'ERROR', txHash: string, message: string): void {
-    this.checkRotation();
-    const timestamp = new Date().toISOString();
-    const logEntry = `[${timestamp}] [${level}] [Tx: ${txHash}] ${message}\n`;
-    fs.appendFileSync(this.logFilePath, logEntry, { encoding: 'utf8' });
-  }
-}
+/**
+ * Sanitizes ticker symbols for consistent matching
+ */
+export const normalizeSymbol = (symbol: string): string => {
+  return symbol.trim().replace('/', '').toUpperCase();
+};
