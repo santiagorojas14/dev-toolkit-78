@@ -1,32 +1,42 @@
-import { ethers } from 'ethers';
+import { ChainError } from './types';
 
-interface ChainConfig {
-  rpcUrl: string;
-  chainId: number;
+interface TradeParams {
+  pair: string;
+  amount: number;
 }
 
-export class CryptoService {
-  private provider: ethers.JsonRpcProvider;
-
-  constructor(config: ChainConfig) {
-    this.provider = new ethers.JsonRpcProvider(config.rpcUrl);
-  }
-
-  public async getBalance(address: string): Promise<string> {
-    try {
-      const balance = await this.provider.getBalance(address);
-      return ethers.formatEther(balance);
-    } catch (error) {
-      console.error('Balance retrieval failed:', error);
-      return '0.0';
+export const executeCryptoTrade = async (params: TradeParams): Promise<string> => {
+  try {
+    if (params.amount <= 0) {
+      throw new Error('invalid trade amount');
     }
-  }
 
-  public async getBlockNumber(): Promise<number> {
-    return await this.provider.getBlockNumber();
-  }
-}
+    const response = await fetch('/api/trade', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
 
-export const createService = (rpc: string, chainId: number): CryptoService => {
-  return new CryptoService({ rpcUrl: rpc, chainId });
+    if (!response.ok) {
+      throw new ChainError(`rpc request failed: ${response.status}`, response.status);
+    }
+
+    const data = await response.json();
+    return data.txHash;
+  } catch (err) {
+    if (err instanceof ChainError) {
+      console.error(`network error ${err.code}: ${err.message}`);
+      throw err;
+    }
+    
+    console.error('unhandled trade failure:', err);
+    throw new Error('transaction propagation failed');
+  }
+};
+
+export const validateWalletAddress = (address: string): boolean => {
+  const hexRegex = /^0x[a-fA-F0-9]{40}$/;
+  if (!address || !hexRegex.test(address)) {
+    return false;
+  }
+  return true;
 };
