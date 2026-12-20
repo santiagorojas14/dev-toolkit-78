@@ -1,42 +1,40 @@
-import { ChainError } from './types';
+import { BigNumber } from 'ethers';
 
-interface TradeParams {
-  pair: string;
-  amount: number;
+interface TokenData {
+  symbol: string;
+  decimals: number;
+  rawAmount: string;
 }
 
-export const executeCryptoTrade = async (params: TradeParams): Promise<string> => {
+/**
+ * Normalizes raw crypto amounts to human-readable decimals
+ */
+export const formatTokenBalance = (data: TokenData): string => {
   try {
-    if (params.amount <= 0) {
-      throw new Error('invalid trade amount');
-    }
-
-    const response = await fetch('/api/trade', {
-      method: 'POST',
-      body: JSON.stringify(params),
-    });
-
-    if (!response.ok) {
-      throw new ChainError(`rpc request failed: ${response.status}`, response.status);
-    }
-
-    const data = await response.json();
-    return data.txHash;
-  } catch (err) {
-    if (err instanceof ChainError) {
-      console.error(`network error ${err.code}: ${err.message}`);
-      throw err;
-    }
+    const divisor = BigNumber.from(10).pow(data.decimals);
+    const balance = BigNumber.from(data.rawAmount);
     
-    console.error('unhandled trade failure:', err);
-    throw new Error('transaction propagation failed');
+    // Using division by divisor to scale down
+    const formatted = balance.div(divisor).toString();
+    return `${formatted} ${data.symbol}`;
+  } catch (error) {
+    console.error('Failed to parse token balance:', error);
+    return `0 ${data.symbol}`;
   }
 };
 
-export const validateWalletAddress = (address: string): boolean => {
-  const hexRegex = /^0x[a-fA-F0-9]{40}$/;
-  if (!address || !hexRegex.test(address)) {
-    return false;
-  }
-  return true;
+/**
+ * Sanitizes address strings for log/UI safety
+ */
+export const truncateAddress = (address: string): string => {
+  if (address.length < 10) return address;
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+};
+
+/**
+ * Calculates percentage change between two price points
+ */
+export const calculatePriceDelta = (oldPrice: number, newPrice: number): number => {
+  if (oldPrice === 0) return 0;
+  return ((newPrice - oldPrice) / oldPrice) * 100;
 };
