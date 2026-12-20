@@ -1,35 +1,48 @@
-export type CryptoErrorCode = 
-  | 'INSUFFICIENT_FUNDS'
-  | 'NETWORK_TIMEOUT'
-  | 'INVALID_SIGNATURE'
-  | 'RATE_LIMIT_EXCEEDED'
-  | 'UNKNOWN_ERROR';
-
-export interface CryptoError extends Error {
-  code: CryptoErrorCode;
-  retryable: boolean;
+export interface Transaction {
+  id: string;
+  amount: number;
+  currency: string;
   timestamp: number;
 }
 
-export const createCryptoError = (
-  message: string, 
-  code: CryptoErrorCode,
-  retryable: boolean = false
-): CryptoError => {
-  const error = new Error(message) as CryptoError;
-  error.code = code;
-  error.retryable = retryable;
-  error.timestamp = Date.now();
-  return error;
+export interface ValidationResult {
+  isValid: boolean;
+  error?: string;
+}
+
+/**
+ * schema validation for incoming crypto payloads
+ */
+export const validateTransaction = (tx: any): ValidationResult => {
+  if (typeof tx.id !== 'string' || tx.id.length < 8) {
+    return { isValid: false, error: 'invalid transaction id' };
+  }
+
+  if (typeof tx.amount !== 'number' || tx.amount <= 0) {
+    return { isValid: false, error: 'non-positive transaction amount' };
+  }
+
+  const supportedCurrencies = ['BTC', 'ETH', 'SOL'];
+  if (!supportedCurrencies.includes(tx.currency)) {
+    return { isValid: false, error: 'unsupported currency type' };
+  }
+
+  return { isValid: true };
 };
 
-export type ServiceResponse<T> = 
-  | { success: true; data: T }
-  | { success: false; error: CryptoError };
+/**
+ * processing loop for transaction batch pipeline
+ */
+export const processBatch = (batch: any[]): void => {
+  for (const tx of batch) {
+    const validation = validateTransaction(tx);
+    
+    if (!validation.isValid) {
+      console.error(`skipping invalid tx ${tx.id || 'unknown'}: ${validation.error}`);
+      continue;
+    }
 
-export const isRetryable = (error: unknown): boolean => {
-  if (error && typeof error === 'object' && 'retryable' in error) {
-    return (error as CryptoError).retryable;
+    // downstream processing logic goes here
+    console.log(`processing validated tx: ${tx.id}`);
   }
-  return false;
 };
