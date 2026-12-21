@@ -1,40 +1,38 @@
-import { BigNumber } from 'ethers';
-
-interface TokenData {
-  symbol: string;
-  decimals: number;
-  rawAmount: string;
-}
+import { ethers } from 'ethers';
 
 /**
- * Normalizes raw crypto amounts to human-readable decimals
+ * Formats a crypto balance for UI display
  */
-export const formatTokenBalance = (data: TokenData): string => {
-  try {
-    const divisor = BigNumber.from(10).pow(data.decimals);
-    const balance = BigNumber.from(data.rawAmount);
-    
-    // Using division by divisor to scale down
-    const formatted = balance.div(divisor).toString();
-    return `${formatted} ${data.symbol}`;
-  } catch (error) {
-    console.error('Failed to parse token balance:', error);
-    return `0 ${data.symbol}`;
-  }
+export const formatBalance = (balance: string, decimals: number = 18): string => {
+  return ethers.formatUnits(balance, decimals);
 };
 
 /**
- * Sanitizes address strings for log/UI safety
+ * Validates standard Ethereum address format
  */
-export const truncateAddress = (address: string): string => {
-  if (address.length < 10) return address;
-  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+export const isValidAddress = (address: string): boolean => {
+  return ethers.isAddress(address);
 };
 
 /**
- * Calculates percentage change between two price points
+ * Calculates slippage adjusted amount for swaps
  */
-export const calculatePriceDelta = (oldPrice: number, newPrice: number): number => {
-  if (oldPrice === 0) return 0;
-  return ((newPrice - oldPrice) / oldPrice) * 100;
+export const calculateSlippage = (amount: bigint, slippageBps: number): bigint => {
+  const BPS_DENOMINATOR = 10000n;
+  const adjustment = (amount * BigInt(slippageBps)) / BPS_DENOMINATOR;
+  return amount - adjustment;
+};
+
+/**
+ * Utility to sleep for async rate limiting
+ */
+export const sleep = (ms: number): Promise<void> => {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+};
+
+/**
+ * Gas estimation helper with safety buffer
+ */
+export const estimateGasWithBuffer = (gasLimit: bigint, bufferPercent: number = 20): bigint => {
+  return (gasLimit * BigInt(100 + bufferPercent)) / 100n;
 };
