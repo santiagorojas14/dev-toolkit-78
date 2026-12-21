@@ -1,33 +1,29 @@
-export interface RetryOptions {
-  maxAttempts?: number;
-  delayMs?: number;
-  backoffFactor?: number;
+export interface RetryConfig {
+  maxAttempts: number;
+  delayMs: number;
 }
 
+/**
+ * executes an async operation with exponential backoff
+ * utilized for unstable crypto rpc endpoints
+ */
 export async function withRetry<T>(
   operation: () => Promise<T>,
-  options: RetryOptions = {}
+  config: RetryConfig = { maxAttempts: 3, delayMs: 1000 }
 ): Promise<T> {
-  const maxAttempts = options.maxAttempts ?? 3;
-  const delayMs = options.delayMs ?? 1000;
-  const backoffFactor = options.backoffFactor ?? 2;
+  let lastError: unknown;
 
-  let currentAttempt = 1;
-  let currentDelay = delayMs;
-
-  while (true) {
+  for (let attempt = 1; attempt <= config.maxAttempts; attempt++) {
     try {
       return await operation();
-    } catch (error) {
-      if (currentAttempt >= maxAttempts) {
-        throw new Error(`Operation failed after ${maxAttempts} attempts. Last error: ${error instanceof Error ? error.message : String(error)}`);
+    } catch (err) {
+      lastError = err;
+      if (attempt < config.maxAttempts) {
+        const backoff = config.delayMs * Math.pow(2, attempt - 1);
+        await new Promise((resolve) => setTimeout(resolve, backoff));
       }
-      
-      console.warn(`Attempt ${currentAttempt} failed, retrying in ${currentDelay}ms...`);
-      await new Promise((resolve) => setTimeout(resolve, currentDelay));
-      
-      currentAttempt++;
-      currentDelay *= backoffFactor;
     }
   }
+
+  throw lastError;
 }
