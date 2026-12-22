@@ -1,16 +1,30 @@
-export enum ErrorCode {
-  INSUFFICIENT_FUNDS = 'INSUFFICIENT_FUNDS',
-  REORG_DETECTED = 'REORG_DETECTED',
-  STALE_PRICE_FEED = 'STALE_PRICE_FEED',
-  SLIPPAGE_EXCEEDED = 'SLIPPAGE_EXCEEDED',
-  UNSUPPORTED_NETWORK = 'UNSUPPORTED_NETWORK'
+import { ethers } from 'ethers';
+
+export interface TokenAmount {
+  raw: bigint;
+  formatted: string;
 }
 
-export interface CryptoError {
-  code: ErrorCode;
-  message: string;
-  timestamp: number;
+export function parseTokenAmount(amount: string, decimals: number = 18): TokenAmount {
+  const raw = ethers.parseUnits(amount, decimals);
+  return {
+    raw,
+    formatted: ethers.formatUnits(raw, decimals)
+  };
 }
 
-/**
- * Detects specific crypto edge cases from raw error strings\
+export function formatAddress(address: string): string {
+  if (!ethers.isAddress(address)) {
+    throw new Error('Invalid EVM address provided');
+  }
+  return ethers.getAddress(address);
+}
+
+export function calculateGasFee(gasLimit: bigint, gasPrice: bigint): string {
+  const totalFee = gasLimit * gasPrice;
+  return ethers.formatEther(totalFee);
+}
+
+export function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
