@@ -1,42 +1,40 @@
-import { BigNumber } from 'ethers';
+import { readFileSync } from 'fs';
 
-/**
- * Formats wei amounts for UI display
- */
-export const formatCryptoValue = (value: string | bigint, decimals: number = 18): string => {
-  const bn = BigNumber.from(value);
-  const divisor = BigNumber.from(10).pow(decimals);
-  return (bn.div(divisor)).toString() + '.' + (bn.mod(divisor)).toString().padStart(decimals, '0').slice(0, 4);
+interface AppConfig {
+  rpcUrl: string;
+  retryAttempts: number;
+  debugMode: boolean;
+}
+
+const DEFAULT_CONFIG: AppConfig = {
+  rpcUrl: 'https://mainnet.infura.io/v3/default',
+  retryAttempts: 3,
+  debugMode: false,
 };
 
 /**
- * Validates standard EVM address format
+ * Load configuration from json file with fallback to defaults
  */
-export const isValidAddress = (address: string): boolean => {
-  return /^0x[a-fA-F0-9]{40}$/.test(address);
-};
+export function loadConfig(path?: string): AppConfig {
+  if (!path) return DEFAULT_CONFIG;
+
+  try {
+    const rawData = readFileSync(path, 'utf-8');
+    const parsed: Partial<AppConfig> = JSON.parse(rawData);
+    
+    return {
+      ...DEFAULT_CONFIG,
+      ...parsed
+    };
+  } catch (error) {
+    console.warn(`Failed to load config at ${path}, using defaults`);
+    return DEFAULT_CONFIG;
+  }
+}
 
 /**
- * Calculates percentage slippage between quote and execution
+ * Validate critical crypto network settings
  */
-export const calculateSlippage = (expected: string, actual: string): number => {
-  const exp = parseFloat(expected);
-  const act = parseFloat(actual);
-  if (exp === 0) return 0;
-  return ((exp - act) / exp) * 100;
-};
-
-/**
- * Truncates address for dashboard display
- */
-export const shortenAddress = (address: string): string => {
-  if (!isValidAddress(address)) return 'Invalid';
-  return `${address.slice(0, 6)}...${address.slice(-4)}`;
-};
-
-/**
- * Sleep utility for rate-limited RPC calls
- */
-export const delay = (ms: number): Promise<void> => {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-};
+export function validateConfig(config: AppConfig): boolean {
+  return config.rpcUrl.startsWith('https://');
+}
