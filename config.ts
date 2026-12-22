@@ -1,52 +1,35 @@
-/**
- * Dev Toolkit 78 - Configuration Management
- * Centralized environment settings for crypto network operations.
- */
+import { readFileSync } from 'fs';
 
-export type NetworkEnv = 'mainnet' | 'testnet' | 'devnet';
-
-export interface AppConfig {
-  network: NetworkEnv;
+interface CryptoConfig {
   rpcUrl: string;
-  apiKey: string;
-  gasPriceMultiplier: number;
-  timeoutMs: number;
+  chainId: number;
+  timeout: number;
 }
 
+const DEFAULT_CONFIG: CryptoConfig = {
+  rpcUrl: 'https://mainnet.infura.io/v3/default',
+  chainId: 1,
+  timeout: 5000
+};
+
 /**
- * Safely retrieves environment variables with default fallback
+ * Merges user config with defaults for safe runtime access
  */
-const getEnvVar = (key: string, fallback: string): string => {
-  if (typeof process !== 'undefined' && process.env[key]) {
-    return process.env[key] as string;
+export function loadConfig(path?: string): CryptoConfig {
+  try {
+    if (!path) return DEFAULT_CONFIG;
+    
+    const fileContent = readFileSync(path, 'utf-8');
+    const parsed: Partial<CryptoConfig> = JSON.parse(fileContent);
+    
+    return {
+      ...DEFAULT_CONFIG,
+      ...parsed
+    };
+  } catch (error) {
+    console.warn('Config load failed, falling back to defaults');
+    return DEFAULT_CONFIG;
   }
-  return fallback;
-};
+}
 
-const SUPPORTED_NETWORKS: Record<NetworkEnv, string> = {
-  mainnet: 'https://api.mainnet-beta.solana.com',
-  testnet: 'https://api.testnet.solana.com',
-  devnet: 'https://api.devnet.solana.com',
-};
-
-const env = getEnvVar('NODE_ENV', 'devnet') as NetworkEnv;
-
-/**
- * Consolidated application configuration object
- */
-export const config: AppConfig = {
-  network: env,
-  rpcUrl: getEnvVar('RPC_URL', SUPPORTED_NETWORKS[env] || SUPPORTED_NETWORKS.devnet),
-  apiKey: getEnvVar('PROJECT_API_KEY', 'default_secret'),
-  gasPriceMultiplier: parseFloat(getEnvVar('GAS_MULTIPLIER', '1.1')),
-  timeoutMs: parseInt(getEnvVar('NETWORK_TIMEOUT', '30000'), 10),
-};
-
-/**
- * Validation helper for runtime integrity checks
- */
-export const validateAppEnvironment = (): boolean => {
-  const hasRpc = config.rpcUrl.length > 0;
-  const hasKey = config.apiKey !== 'default_secret';
-  return hasRpc && hasKey;
-};
+export const activeConfig = loadConfig(process.env.CONFIG_PATH);
