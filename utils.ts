@@ -1,30 +1,59 @@
-import { ethers } from 'ethers';
-
-export interface TokenAmount {
-  raw: bigint;
-  formatted: string;
+export interface CryptoTransaction {
+  id: string;
+  sender: string;
+  recipient: string;
+  amount: number;
+  timestamp: number;
+  fee: number;
 }
 
-export function parseTokenAmount(amount: string, decimals: number = 18): TokenAmount {
-  const raw = ethers.parseUnits(amount, decimals);
-  return {
-    raw,
-    formatted: ethers.formatUnits(raw, decimals)
-  };
+export interface WalletBalance {
+  address: string;
+  confirmed: number;
+  unconfirmed: number;
+  currency: string;
 }
 
-export function formatAddress(address: string): string {
-  if (!ethers.isAddress(address)) {
-    throw new Error('Invalid EVM address provided');
+/**
+ * Calculates total transaction volume including network fees.
+ */
+export function calculateTotalVolume(transactions: CryptoTransaction[]): number {
+  return transactions.reduce((acc, tx) => acc + tx.amount + tx.fee, 0);
+}
+
+/**
+ * Sanitizes a wallet address by trimming whitespace and normalizing casing.
+ */
+export function sanitizeWalletAddress(address: string): string {
+  const trimmed = address.trim();
+  if (trimmed.startsWith('0x')) {
+    return '0x' + trimmed.slice(2).toLowerCase();
   }
-  return ethers.getAddress(address);
+  return trimmed;
 }
 
-export function calculateGasFee(gasLimit: bigint, gasPrice: bigint): string {
-  const totalFee = gasLimit * gasPrice;
-  return ethers.formatEther(totalFee);
+/**
+ * Groups wallet balances by currency type for portfolio aggregation.
+ */
+export function groupBalancesByCurrency(balances: WalletBalance[]): Record<string, number> {
+  return balances.reduce((acc, balance) => {
+    const total = balance.confirmed + balance.unconfirmed;
+    acc[balance.currency] = (acc[balance.currency] || 0) + total;
+    return acc;
+  }, {} as Record<string, number>);
 }
 
-export function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Validates a crypto transaction payload for completeness and positive values.
+ */
+export function isValidTransaction(tx: Partial<CryptoTransaction>): boolean {
+  return !!(
+    tx.id &&
+    tx.sender &&
+    tx.recipient &&
+    tx.amount !== undefined &&
+    tx.amount > 0 &&
+    tx.fee !== undefined &&
+    tx.fee >= 0
+  );
 }
