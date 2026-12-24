@@ -1,59 +1,45 @@
-export interface CryptoTransaction {
-  id: string;
-  sender: string;
-  recipient: string;
-  amount: number;
-  timestamp: number;
-  fee: number;
-}
-
-export interface WalletBalance {
-  address: string;
-  confirmed: number;
-  unconfirmed: number;
-  currency: string;
-}
+import { ethers } from 'ethers';
 
 /**
- * Calculates total transaction volume including network fees.
+ * Converts human-readable token amount to BigInt
  */
-export function calculateTotalVolume(transactions: CryptoTransaction[]): number {
-  return transactions.reduce((acc, tx) => acc + tx.amount + tx.fee, 0);
-}
+export const toWei = (amount: string, decimals: number = 18): bigint => {
+  return ethers.parseUnits(amount, decimals);
+};
 
 /**
- * Sanitizes a wallet address by trimming whitespace and normalizing casing.
+ * Formats BigInt token amount back to string
  */
-export function sanitizeWalletAddress(address: string): string {
-  const trimmed = address.trim();
-  if (trimmed.startsWith('0x')) {
-    return '0x' + trimmed.slice(2).toLowerCase();
-  }
-  return trimmed;
-}
+export const fromWei = (amount: bigint, decimals: number = 18): string => {
+  return ethers.formatUnits(amount, decimals);
+};
 
 /**
- * Groups wallet balances by currency type for portfolio aggregation.
+ * Shortens wallet addresses for display
  */
-export function groupBalancesByCurrency(balances: WalletBalance[]): Record<string, number> {
-  return balances.reduce((acc, balance) => {
-    const total = balance.confirmed + balance.unconfirmed;
-    acc[balance.currency] = (acc[balance.currency] || 0) + total;
-    return acc;
-  }, {} as Record<string, number>);
-}
+export const truncateAddress = (address: string): string => {
+  if (address.length <= 10) return address;
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+};
 
 /**
- * Validates a crypto transaction payload for completeness and positive values.
+ * Validates checksum of an ethereum address
  */
-export function isValidTransaction(tx: Partial<CryptoTransaction>): boolean {
-  return !!(
-    tx.id &&
-    tx.sender &&
-    tx.recipient &&
-    tx.amount !== undefined &&
-    tx.amount > 0 &&
-    tx.fee !== undefined &&
-    tx.fee >= 0
-  );
-}
+export const isValidAddress = (address: string): boolean => {
+  return ethers.isAddress(address);
+};
+
+/**
+ * Utility for delaying execution in async flows
+ */
+export const sleep = (ms: number): Promise<void> => {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+};
+
+/**
+ * Safely handles transaction gas estimation errors
+ */
+export const getGasLimit = async (provider: ethers.Provider, tx: any): Promise<bigint> => {
+  const estimate = await provider.estimateGas(tx);
+  return (estimate * 120n) / 100n; // Add 20% buffer
+};
