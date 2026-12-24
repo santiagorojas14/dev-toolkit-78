@@ -2,32 +2,28 @@ import { readFileSync } from 'fs';
 
 interface CryptoConfig {
   rpcUrl: string;
-  chainId: number;
-  timeout: number;
+  retryAttempts: number;
+  timeoutMs: number;
 }
 
 const DEFAULT_CONFIG: CryptoConfig = {
   rpcUrl: 'https://mainnet.infura.io/v3/default',
-  chainId: 1,
-  timeout: 5000
+  retryAttempts: 3,
+  timeoutMs: 5000
 };
 
 /**
- * Merges user config with defaults for safe runtime access
+ * Loads configuration from a JSON file, merging with defaults.
  */
 export function loadConfig(path?: string): CryptoConfig {
+  if (!path) return DEFAULT_CONFIG;
+
   try {
-    if (!path) return DEFAULT_CONFIG;
-    
     const fileContent = readFileSync(path, 'utf-8');
-    const parsed: Partial<CryptoConfig> = JSON.parse(fileContent);
-    
-    return {
-      ...DEFAULT_CONFIG,
-      ...parsed
-    };
+    const parsed = JSON.parse(fileContent);
+    return { ...DEFAULT_CONFIG, ...parsed };
   } catch (error) {
-    console.warn('Config load failed, falling back to defaults');
+    console.error('Failed to load config, falling back to defaults:', error);
     return DEFAULT_CONFIG;
   }
 }
