@@ -1,56 +1,32 @@
-export interface Transaction {
-  id: string;
-  to: string;
-  amount: number;
+import { LRUCache } from 'lru-cache';
+
+interface CryptoQuote {
   symbol: string;
+  price: number;
+  timestamp: number;
 }
 
-export class ProcessingService {
-  private static readonly ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/;
-  private static readonly SUPPORTED_SYMBOLS = ['ETH', 'USDT', 'WBTC'];
+// Cache configuration for performance optimization
+const cache = new LRUCache<string, CryptoQuote>({
+  max: 500,
+  ttl: 1000 * 60 * 5, // 5 minutes
+});
 
-  /**
-   * Processes a batch of transactions with strict input validation.
-   * Skips records that do not meet the security criteria for the crypto loop.
-   */
-  public processBatch(payloads: any[]): string[] {
-    const successfulTransactions: string[] = [];
+export const fetchCryptoPrice = async (symbol: string): Promise<CryptoQuote> => {
+  const cached = cache.get(symbol);
+  if (cached) return cached;
 
-    for (const item of payloads) {
-      try {
-        const validated = this.validateTransaction(item);
-        // In a real scenario, business logic would occur here
-        successfulTransactions.push(validated.id);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        console.error(`Validation failed for item: ${message}`);
-      }
-    }
-
-    return successfulTransactions;
+  // Simulated network request to exchange API
+  const response = await fetch(`https://api.exchange.dev/v1/price/${symbol}`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch price for ${symbol}`);
   }
 
-  private validateTransaction(tx: any): Transaction {
-    if (!tx || typeof tx !== 'object') {
-      throw new Error('invalid or missing transaction object');
-    }
+  const data: CryptoQuote = await response.json();
+  cache.set(symbol, data);
+  return data;
+};
 
-    if (typeof tx.id !== 'string') {
-      throw new Error('transaction id must be a string');
-    }
-
-    if (!ProcessingService.ADDRESS_REGEX.test(tx.to)) {
-      throw new Error(`invalid destination address format: ${tx.to}`);
-    }
-
-    if (typeof tx.amount !== 'number' || tx.amount <= 0) {
-      throw new Error('transaction amount must be a positive number');
-    }
-
-    if (!ProcessingService.SUPPORTED_SYMBOLS.includes(tx.symbol)) {
-      throw new Error(`cryptocurrency symbol ${tx.symbol} is not supported`);
-    }
-
-    return tx as Transaction;
-  }
-}
+export const batchFetchPrices = async (symbols: string[]): Promise<CryptoQuote[]> => {
+  return Promise.all(symbols.map(fetchCryptoPrice));
+};
