@@ -1,48 +1,38 @@
-export interface Transaction {
-  id: string;
-  amount: number;
-  currency: string;
+export interface CryptoPrice {
+  symbol: string;
+  priceUsd: number;
   timestamp: number;
+  source: string;
 }
 
-export interface ValidationResult {
-  isValid: boolean;
-  error?: string;
+export interface MarketStats {
+  volume24h: number;
+  marketCap: number;
+  change24h: number;
 }
 
 /**
- * schema validation for incoming crypto payloads
+ * Normalizes raw API response into standardized crypto types
  */
-export const validateTransaction = (tx: any): ValidationResult => {
-  if (typeof tx.id !== 'string' || tx.id.length < 8) {
-    return { isValid: false, error: 'invalid transaction id' };
+export function normalizePriceData(data: any): CryptoPrice {
+  if (!data?.s || typeof data?.p !== 'number') {
+    throw new Error('Invalid crypto price data structure');
   }
 
-  if (typeof tx.amount !== 'number' || tx.amount <= 0) {
-    return { isValid: false, error: 'non-positive transaction amount' };
-  }
-
-  const supportedCurrencies = ['BTC', 'ETH', 'SOL'];
-  if (!supportedCurrencies.includes(tx.currency)) {
-    return { isValid: false, error: 'unsupported currency type' };
-  }
-
-  return { isValid: true };
-};
+  return {
+    symbol: String(data.s),
+    priceUsd: Number(data.p),
+    timestamp: Date.now(),
+    source: 'dev-toolkit-78-provider'
+  };
+}
 
 /**
- * processing loop for transaction batch pipeline
+ * Calculates percentage movement between two price points
  */
-export const processBatch = (batch: any[]): void => {
-  for (const tx of batch) {
-    const validation = validateTransaction(tx);
-    
-    if (!validation.isValid) {
-      console.error(`skipping invalid tx ${tx.id || 'unknown'}: ${validation.error}`);
-      continue;
-    }
+export function calculateVolatility(current: number, previous: number): number {
+  if (previous === 0) return 0;
+  return ((current - previous) / previous) * 100;
+}
 
-    // downstream processing logic goes here
-    console.log(`processing validated tx: ${tx.id}`);
-  }
-};
+export type PriceUpdateHandler = (data: CryptoPrice) => void;
