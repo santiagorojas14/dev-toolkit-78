@@ -1,17 +1,17 @@
 # dev-toolkit-78
 
-`dev-toolkit-78` is a high-performance TypeScript library designed to streamline blockchain interaction and cryptographic utility tasks. It provides a robust, type-safe interface for managing wallet connections, transaction signing, and real-time on-chain data retrieval.
+A high-performance TypeScript utility suite for decentralized application developers, focused on streamlining blockchain interactions and cryptographic data processing. This toolkit simplifies complex EVM-compatible network integration by providing standardized, type-safe interfaces for common web3 workflows.
 
 ## Features
 
-*   **EVM-Compatible Provider Wrapper:** Simplifies asynchronous RPC calls with built-in retry logic and automatic gas estimation.
-*   **Secure Signer Utilities:** Type-safe abstractions for hardware wallet integration and local private key management using AES-256 encryption.
-*   **Modular Webhooks:** Real-time event listeners for smart contract state changes, ensuring your application stays synchronized with the network.
-*   **Zero-Dependency Core:** Lightweight architecture designed for minimal footprint in edge-compute or serverless environments.
+*   **Gas Estimation Engine:** Real-time optimization algorithms to calculate and suggest dynamic gas fees for multi-chain transaction execution.
+*   **ABI Type-Gen:** Automated TypeScript interface generator that converts raw JSON ABIs into fully typed interaction hooks.
+*   **Encrypted Storage Layer:** Secure, local-first storage implementation for managing non-custodial keystores and sensitive wallet configurations.
+*   **Unified Provider Wrapper:** An abstraction layer supporting Ethers.js and Viem, ensuring consistent state management across different library providers.
 
 ## Installation
 
-Install the package via npm or yarn:
+Ensure you have [Node.js](https://nodejs.org/) installed, then install the toolkit via npm:
 
 ```bash
 npm install dev-toolkit-78
@@ -21,34 +21,24 @@ yarn add dev-toolkit-78
 
 ## Basic Usage
 
-The toolkit follows a functional design pattern to maintain strict type safety across your cryptographic operations.
+The toolkit is designed to be plug-and-play. Initialize the provider wrapper to start executing contract interactions immediately:
 
 ```typescript
-import { WalletManager, TransactionEngine } from 'dev-toolkit-78';
+import { ContractToolkit } from 'dev-toolkit-78';
 
-const wallet = new WalletManager({ providerUrl: 'https://mainnet.infura.io/v3/...' });
+const toolkit = new ContractToolkit({
+  rpcUrl: 'https://eth-mainnet.public.blastapi.io',
+  chainId: 1
+});
 
-async function executeSwap(amount: string) {
-  const signer = await wallet.connect('0xYourPrivateKey');
-  const engine = new TransactionEngine(signer);
-
-  const tx = await engine.buildSwap({
-    from: 'USDC',
-    to: 'ETH',
-    amount: amount
-  });
-
-  const receipt = await tx.send();
-  console.log(`Transaction successful: ${receipt.hash}`);
+async function getBalance(address: string) {
+  const balance = await toolkit.balanceOf(address);
+  console.log(`Balance: ${balance.formatted} ETH`);
 }
 ```
 
-## Contributing
-
-We welcome contributions to `dev-toolkit-78`. Please ensure all new modules pass the existing test suite and adhere to the TypeScript strict configuration provided in the repository.
-
 ## License
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Distributed under the MIT License. See `LICENSE` for more information.
