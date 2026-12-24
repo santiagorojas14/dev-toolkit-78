@@ -1,29 +1,38 @@
-/**
- * Retries a network operation with exponential backoff.
- * Useful for fluctuating crypto RPC connectivity.
- */
-export async function withRetry<T>(
-  fn: () => Promise<T>,
-  retries: number = 3,
-  delayMs: number = 1000
-): Promise<T> {
-  try {
-    return await fn();
-  } catch (error) {
-    if (retries <= 0) {
-      throw error;
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, delayMs));
-
-    return withRetry(fn, retries - 1, delayMs * 2);
-  }
-}
+import { BigNumber } from 'ethers';
 
 /**
- * Helper to determine if an error is network-related.
+ * Formats token units to decimal strings for UI display
  */
-export const isNetworkError = (err: any): boolean => {
-  const networkErrors = ['ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED'];
-  return err?.code !== undefined && networkErrors.includes(err.code);
+export const formatTokenAmount = (amount: string, decimals: number = 18): string => {
+  const bigNum = BigNumber.from(amount);
+  const divisor = BigNumber.from(10).pow(decimals);
+  
+  const whole = bigNum.div(divisor).toString();
+  const fractional = bigNum.mod(divisor).toString().padStart(decimals, '0');
+  
+  return `${whole}.${fractional.slice(0, 4)}`;
+};
+
+/**
+ * Validates checksummed address format
+ */
+export const isValidAddress = (address: string): boolean => {
+  return /^0x[a-fA-F0-9]{40}$/.test(address);
+};
+
+/**
+ * Calculates slippage output amount
+ */
+export const calculateSlippage = (amount: string, slippagePercent: number): string => {
+  const amountBn = BigNumber.from(amount);
+  const multiplier = 10000 - Math.floor(slippagePercent * 100);
+  
+  return amountBn.mul(multiplier).div(10000).toString();
+};
+
+/**
+ * Delays execution for rate limiting compliance
+ */
+export const sleep = (ms: number): Promise<void> => {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 };
