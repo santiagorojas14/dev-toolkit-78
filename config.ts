@@ -1,31 +1,37 @@
-import { readFileSync } from 'fs';
-
-interface CryptoConfig {
-  rpcUrl: string;
-  retryAttempts: number;
-  timeoutMs: number;
-}
-
-const DEFAULT_CONFIG: CryptoConfig = {
-  rpcUrl: 'https://mainnet.infura.io/v3/default',
-  retryAttempts: 3,
-  timeoutMs: 5000
-};
-
-/**
- * Loads configuration from a JSON file, merging with defaults.
- */
-export function loadConfig(path?: string): CryptoConfig {
-  if (!path) return DEFAULT_CONFIG;
-
-  try {
-    const fileContent = readFileSync(path, 'utf-8');
-    const parsed = JSON.parse(fileContent);
-    return { ...DEFAULT_CONFIG, ...parsed };
-  } catch (error) {
-    console.error('Failed to load config, falling back to defaults:', error);
-    return DEFAULT_CONFIG;
+export class CryptoConfigError extends Error {
+  constructor(public message: string, public code: string) {
+    super(message);
+    this.name = 'CryptoConfigError';
   }
 }
 
-export const activeConfig = loadConfig(process.env.CONFIG_PATH);
+export interface NetworkConfig {
+  rpcUrl: string;
+  chainId: number;
+  timeout: number;
+}
+
+/**
+ * Validates environment configuration with explicit error reporting
+ */
+export function validateConfig(config: Partial<NetworkConfig>): NetworkConfig {
+  if (!config.rpcUrl?.startsWith('https://')) {
+    throw new CryptoConfigError('Invalid RPC URL schema', 'INVALID_RPC');
+  }
+
+  if (config.chainId === undefined || config.chainId <= 0) {
+    throw new CryptoConfigError('Chain ID must be positive', 'INVALID_CHAIN');
+  }
+
+  return {
+    rpcUrl: config.rpcUrl,
+    chainId: config.chainId,
+    timeout: config.timeout ?? 5000
+  };
+}
+
+export const DEFAULT_CONFIG: NetworkConfig = {
+  rpcUrl: 'https://mainnet.infura.io/v3/default',
+  chainId: 1,
+  timeout: 5000
+};
