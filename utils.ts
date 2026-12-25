@@ -1,45 +1,44 @@
-import { ethers } from 'ethers';
+export interface CryptoTransaction {
+    id: string;
+    sender: string;
+    recipient: string;
+    amount: number;
+    fee: number;
+    timestamp: number;
+}
 
-/**
- * Converts human-readable token amount to BigInt
- */
-export const toWei = (amount: string, decimals: number = 18): bigint => {
-  return ethers.parseUnits(amount, decimals);
-};
+export interface WalletBalance {
+    address: string;
+    asset: string;
+    free: number;
+    locked: number;
+}
 
-/**
- * Formats BigInt token amount back to string
- */
-export const fromWei = (amount: bigint, decimals: number = 18): string => {
-  return ethers.formatUnits(amount, decimals);
-};
+export function calculateTotalVolume(transactions: CryptoTransaction[]): number {
+    return transactions.reduce((total, tx) => total + tx.amount + tx.fee, 0);
+}
 
-/**
- * Shortens wallet addresses for display
- */
-export const truncateAddress = (address: string): string => {
-  if (address.length <= 10) return address;
-  return `${address.slice(0, 6)}...${address.slice(-4)}`;
-};
+export function formatSatoshisToBtc(satoshis: number): string {
+    if (satoshis < 0) {
+        throw new Error('Satoshis cannot be negative');
+    }
+    const btc = satoshis / 100000000;
+    return btc.toFixed(8);
+}
 
-/**
- * Validates checksum of an ethereum address
- */
-export const isValidAddress = (address: string): boolean => {
-  return ethers.isAddress(address);
-};
+export function aggregatePortfolioValue(balances: WalletBalance[], prices: Record<string, number>): number {
+    return balances.reduce((portfolioTotal, balance) => {
+        const pricePerUnit = prices[balance.asset] || 0;
+        const totalAssetAmount = balance.free + balance.locked;
+        return portfolioTotal + (totalAssetAmount * pricePerUnit);
+    }, 0);
+}
 
-/**
- * Utility for delaying execution in async flows
- */
-export const sleep = (ms: number): Promise<void> => {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-};
-
-/**
- * Safely handles transaction gas estimation errors
- */
-export const getGasLimit = async (provider: ethers.Provider, tx: any): Promise<bigint> => {
-  const estimate = await provider.estimateGas(tx);
-  return (estimate * 120n) / 100n; // Add 20% buffer
-};
+export function maskWalletAddress(address: string, visibleChars: number = 4): string {
+    if (address.length <= visibleChars * 2) {
+        return address;
+    }
+    const start = address.slice(0, visibleChars);
+    const end = address.slice(-visibleChars);
+    return `${start}...${end}`;
+}
