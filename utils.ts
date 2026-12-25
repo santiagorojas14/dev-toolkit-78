@@ -1,44 +1,49 @@
-export interface CryptoTransaction {
-    id: string;
-    sender: string;
-    recipient: string;
-    amount: number;
-    fee: number;
+export interface CachedPrice {
+    price: number;
     timestamp: number;
 }
 
-export interface WalletBalance {
-    address: string;
-    asset: string;
-    free: number;
-    locked: number;
-}
+export class PriceCache {
+    private cache = new Map<string, CachedPrice>();
+    private ttlMs: number;
 
-export function calculateTotalVolume(transactions: CryptoTransaction[]): number {
-    return transactions.reduce((total, tx) => total + tx.amount + tx.fee, 0);
-}
-
-export function formatSatoshisToBtc(satoshis: number): string {
-    if (satoshis < 0) {
-        throw new Error('Satoshis cannot be negative');
+    constructor(ttlSeconds: number = 60) {
+        this.ttlMs = ttlSeconds * 1000;
     }
-    const btc = satoshis / 100000000;
-    return btc.toFixed(8);
-}
 
-export function aggregatePortfolioValue(balances: WalletBalance[], prices: Record<string, number>): number {
-    return balances.reduce((portfolioTotal, balance) => {
-        const pricePerUnit = prices[balance.asset] || 0;
-        const totalAssetAmount = balance.free + balance.locked;
-        return portfolioTotal + (totalAssetAmount * pricePerUnit);
-    }, 0);
-}
+    public get(token: string): number | null {
+        const entry = this.cache.get(token);
+        if (!entry) return null;
 
-export function maskWalletAddress(address: string, visibleChars: number = 4): string {
-    if (address.length <= visibleChars * 2) {
-        return address;
+        if (Date.now() - entry.timestamp > this.ttlMs) {
+            this.cache.delete(token);
+            return null;
+        }
+
+        return entry.price;
     }
-    const start = address.slice(0, visibleChars);
-    const end = address.slice(-visibleChars);
-    return `${start}...${end}`;
+
+    public set(token: string, price: number): void {
+        this.cache.set(token, {
+            price,
+            timestamp: Date.now()
+        });
+    }
+
+    public clearStaleEntries(): void {
+        const now = Date.now();
+        for (const [token, entry] of this.cache.entries()) {
+            if (now - entry.timestamp > this.ttlMs) {
+                this.cache.delete(token);
+            }
+        }
+    }
+}
+
+export function batchProcessTransactions<T>(items: T[], batchSize: number = 100): T[][] {
+    const batches: T[][] = [];
+    for (let i = 0; i < items.length; i += batchSize) {
+        batches.push(items.slice(i, i + batchSize));
+    }
+    return batches;
 }
