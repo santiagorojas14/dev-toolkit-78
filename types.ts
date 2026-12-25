@@ -1,38 +1,30 @@
-export interface CryptoPrice {
+export type ChainId = 'ethereum' | 'solana' | 'polygon';
+
+export interface WalletConfig {
+  address: string;
+  chainId: ChainId;
+  rpcUrl: string;
+}
+
+export interface TokenBalance {
+  mint: string;
   symbol: string;
-  priceUsd: number;
-  timestamp: number;
-  source: string;
+  amount: string;
+  decimals: number;
 }
 
-export interface MarketStats {
-  volume24h: number;
-  marketCap: number;
-  change24h: number;
+export interface TransactionPayload {
+  sender: string;
+  recipient: string;
+  amount: bigint;
+  gasLimit?: bigint;
+  maxFeePerGas?: bigint;
 }
 
-/**
- * Normalizes raw API response into standardized crypto types
- */
-export function normalizePriceData(data: any): CryptoPrice {
-  if (!data?.s || typeof data?.p !== 'number') {
-    throw new Error('Invalid crypto price data structure');
-  }
-
-  return {
-    symbol: String(data.s),
-    priceUsd: Number(data.p),
-    timestamp: Date.now(),
-    source: 'dev-toolkit-78-provider'
-  };
+export interface GasEstimate {
+  standard: bigint;
+  fast: bigint;
+  instant: bigint;
 }
 
-/**
- * Calculates percentage movement between two price points
- */
-export function calculateVolatility(current: number, previous: number): number {
-  if (previous === 0) return 0;
-  return ((current - previous) / previous) * 100;
-}
-
-export type PriceUpdateHandler = (data: CryptoPrice) => void;
+export type CryptoServiceState = 'idle' | 'connecting' | 'synced' | 'error';
