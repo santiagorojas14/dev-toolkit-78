@@ -1,32 +1,43 @@
-import { LRUCache } from 'lru-cache';
-
-interface CryptoQuote {
-  symbol: string;
-  price: number;
+interface Transaction {
+  id: string;
+  amount: number;
+  recipient: string;
   timestamp: number;
 }
 
-// Cache configuration for performance optimization
-const cache = new LRUCache<string, CryptoQuote>({
-  max: 500,
-  ttl: 1000 * 60 * 5, // 5 minutes
-});
-
-export const fetchCryptoPrice = async (symbol: string): Promise<CryptoQuote> => {
-  const cached = cache.get(symbol);
-  if (cached) return cached;
-
-  // Simulated network request to exchange API
-  const response = await fetch(`https://api.exchange.dev/v1/price/${symbol}`);
+/**
+ * Fetches pending crypto transactions from the network node
+ */
+export const fetchPendingTransactions = async (nodeUrl: string): Promise<Transaction[]> => {
+  const response = await fetch(`${nodeUrl}/mempool`);
   if (!response.ok) {
-    throw new Error(`Failed to fetch price for ${symbol}`);
+    throw new Error(`failed to fetch mempool: ${response.statusText}`);
   }
-
-  const data: CryptoQuote = await response.json();
-  cache.set(symbol, data);
-  return data;
+  return await response.json();
 };
 
-export const batchFetchPrices = async (symbols: string[]): Promise<CryptoQuote[]> => {
-  return Promise.all(symbols.map(fetchCryptoPrice));
+/**
+ * Broadcasts a signed transaction to the blockchain
+ */
+export const broadcastTransaction = async (nodeUrl: string, tx: Transaction): Promise<string> => {
+  const response = await fetch(`${nodeUrl}/broadcast`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(tx),
+  });
+
+  if (!response.ok) {
+    throw new Error('broadcast failed');
+  }
+
+  const result: { hash: string } = await response.json();
+  return result.hash;
+};
+
+/**
+ * Calculates the network fee based on congestion factor
+ */
+export const calculateNetworkFee = (amount: number, factor: number): number => {
+  const minFee = 0.0001;
+  return Math.max(amount * factor, minFee);
 };
