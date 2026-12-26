@@ -1,30 +1,50 @@
-export type ChainId = 'ethereum' | 'solana' | 'polygon';
-
-export interface WalletConfig {
-  address: string;
-  chainId: ChainId;
-  rpcUrl: string;
+/**
+ * Core interface for cryptographic asset representations
+ * used throughout dev-toolkit-78.
+ */
+export interface CryptoAsset {
+  readonly id: string;
+  readonly symbol: string;
+  readonly decimals: number;
+  readonly chainId: number;
 }
 
-export interface TokenBalance {
-  mint: string;
-  symbol: string;
-  amount: string;
-  decimals: number;
+/**
+ * Standardized result structure for price ticker fetches
+ */
+export interface TickerResult {
+  readonly symbol: string;
+  readonly price: number;
+  readonly timestamp: number;
+  readonly source: string;
 }
 
-export interface TransactionPayload {
-  sender: string;
-  recipient: string;
-  amount: bigint;
-  gasLimit?: bigint;
-  maxFeePerGas?: bigint;
+/**
+ * Configuration schema for exchange connection endpoints
+ */
+export interface ExchangeConfig {
+  readonly apiKey: string;
+  readonly apiSecret: string;
+  readonly timeoutMs: number;
+  readonly isProduction: boolean;
 }
 
-export interface GasEstimate {
-  standard: bigint;
-  fast: bigint;
-  instant: bigint;
-}
+/**
+ * Type definition for wallet balance tracking
+ */
+export type BalanceMap = Record<string, number>;
 
-export type CryptoServiceState = 'idle' | 'connecting' | 'synced' | 'error';
+/**
+ * Union type for transaction status enums
+ */
+export type TransactionStatus = 'pending' | 'confirmed' | 'failed' | 'cancelled';
+
+/**
+ * Transaction object including metadata for blockchain tracking
+ */
+export interface TransactionEntry {
+  readonly hash: string;
+  readonly amount: number;
+  readonly status: TransactionStatus;
+  readonly createdAt: Date;
+}
