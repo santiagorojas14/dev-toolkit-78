@@ -1,32 +1,46 @@
-interface TransactionRequest {
-  asset: string;
-  amount: number;
-  address: string;
+import { Connection, PublicKey } from '@solana/web3.js';
+
+interface CryptoAccount {
+  address: PublicKey;
+  balance: number;
 }
 
-/**
- * Validates incoming crypto transactions before processing
- */
-export function validateTransaction(data: any): data is TransactionRequest {
-  if (typeof data !== 'object' || data === null) return false;
-  if (typeof data.asset !== 'string' || data.asset.length < 3) return false;
-  if (typeof data.amount !== 'number' || data.amount <= 0) return false;
-  if (typeof data.address !== 'string' || data.address.length < 26) return false;
-  return true;
-}
+export class WalletService {
+  private connection: Connection;
 
-export async function processQueue(requests: unknown[]): Promise<void> {
-  for (const req of requests) {
+  constructor(endpoint: string) {
+    this.connection = new Connection(endpoint, 'confirmed');
+  }
+
+  /**
+   * Fetches the lamport balance for a given public key
+   */
+  public async getBalance(pubkey: string): Promise<number> {
     try {
-      if (!validateTransaction(req)) {
-        console.error('Invalid transaction schema detected', req);
-        continue;
-      }
+      const publicKey = new PublicKey(pubkey);
+      return await this.connection.getBalance(publicKey);
+    } catch (error) {
+      console.error('Failed to retrieve wallet balance:', error);
+      throw new Error('Invalid wallet address provided');
+    }
+  }
 
-      // Proceed with blockchain execution
-      console.log(`Processing ${req.amount} of ${req.asset} to ${req.address}`);
-    } catch (err) {
-      console.error('Execution failure during processing loop', err);
+  /**
+   * Formats raw balance into standard SOL units
+   */
+  public formatBalance(lamports: number): number {
+    return lamports / 1e9;
+  }
+
+  /**
+   * Health check for the blockchain connection
+   */
+  public async isConnected(): Promise<boolean> {
+    try {
+      const version = await this.connection.getVersion();
+      return !!version;
+    } catch {
+      return false;
     }
   }
 }
