@@ -1,43 +1,32 @@
-interface Transaction {
-  id: string;
+interface TransactionRequest {
+  asset: string;
   amount: number;
-  recipient: string;
-  timestamp: number;
+  address: string;
 }
 
 /**
- * Fetches pending crypto transactions from the network node
+ * Validates incoming crypto transactions before processing
  */
-export const fetchPendingTransactions = async (nodeUrl: string): Promise<Transaction[]> => {
-  const response = await fetch(`${nodeUrl}/mempool`);
-  if (!response.ok) {
-    throw new Error(`failed to fetch mempool: ${response.statusText}`);
+export function validateTransaction(data: any): data is TransactionRequest {
+  if (typeof data !== 'object' || data === null) return false;
+  if (typeof data.asset !== 'string' || data.asset.length < 3) return false;
+  if (typeof data.amount !== 'number' || data.amount <= 0) return false;
+  if (typeof data.address !== 'string' || data.address.length < 26) return false;
+  return true;
+}
+
+export async function processQueue(requests: unknown[]): Promise<void> {
+  for (const req of requests) {
+    try {
+      if (!validateTransaction(req)) {
+        console.error('Invalid transaction schema detected', req);
+        continue;
+      }
+
+      // Proceed with blockchain execution
+      console.log(`Processing ${req.amount} of ${req.asset} to ${req.address}`);
+    } catch (err) {
+      console.error('Execution failure during processing loop', err);
+    }
   }
-  return await response.json();
-};
-
-/**
- * Broadcasts a signed transaction to the blockchain
- */
-export const broadcastTransaction = async (nodeUrl: string, tx: Transaction): Promise<string> => {
-  const response = await fetch(`${nodeUrl}/broadcast`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tx),
-  });
-
-  if (!response.ok) {
-    throw new Error('broadcast failed');
-  }
-
-  const result: { hash: string } = await response.json();
-  return result.hash;
-};
-
-/**
- * Calculates the network fee based on congestion factor
- */
-export const calculateNetworkFee = (amount: number, factor: number): number => {
-  const minFee = 0.0001;
-  return Math.max(amount * factor, minFee);
-};
+}
