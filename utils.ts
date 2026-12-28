@@ -1,44 +1,44 @@
 /**
- * Represents a cryptographic transaction payload.
+ * Represents a basic crypto transaction structure
  */
-export interface CryptoTransaction {
-    id: string;
-    sender: string;
-    recipient: string;
-    amount: bigint;
-    fee: bigint;
-    timestamp: number;
+export interface Transaction {
+  id: string;
+  amount: number;
+  currency: 'BTC' | 'ETH' | 'SOL';
+  timestamp: number;
 }
 
 /**
- * Formats raw atomic token units into a human-readable decimal string.
- * 
- * @param atomicAmount - The raw amount in smallest denomination (e.g., satoshis, wei)
- * @param decimals - The token decimal precision (default: 18)
- * @returns The formatted decimal string representation
+ * Formats a transaction amount to a fixed precision string
+ * @param amount - Raw numeric value
+ * @param precision - Number of decimal places
  */
-export function formatTokenAmount(atomicAmount: bigint, decimals: number = 18): string {
-    const divisor = 10n ** BigInt(decimals);
-    const wholePart = atomicAmount / divisor;
-    const fractionalPart = atomicAmount % divisor;
-    
-    if (fractionalPart === 0n) {
-        return wholePart.toString();
-    }
-    
-    const fractionalStr = fractionalPart.toString().padStart(decimals, '0');
-    const trimmedFractional = fractionalStr.replace(/0+$/, '');
-    
-    return `${wholePart}.${trimmedFractional}`;
-}
+export const formatAmount = (amount: number, precision: number = 8): string => {
+  return amount.toFixed(precision);
+};
 
 /**
- * Validates a standard hexadecimal crypto address format.
- * 
- * @param address - The address string to validate
- * @returns True if the address matches the expected 42-character hex format
+ * Validates crypto address format using basic regex constraints
+ * @param address - Wallet string identifier
  */
-export function isValidHexAddress(address: string): boolean {
-    const ethAddressRegex = /^0x[a-fA-F0-9]{40}$/;
-    return ethAddressRegex.test(address);
-}
+export const isValidAddress = (address: string): boolean => {
+  const addressRegex = /^(0x)?[0-9a-fA-F]{40}$/;
+  return addressRegex.test(address);
+};
+
+/**
+ * Calculates transaction fees based on network congestion multiplier
+ * @param baseFee - The initial fee provided by protocol
+ * @param multiplier - Gas price adjustment factor
+ */
+export const calculateNetworkFee = (baseFee: number, multiplier: number): number => {
+  return baseFee * Math.max(1, multiplier);
+};
+
+/**
+ * Sanitizes data inputs for transaction logging
+ */
+export const sanitizeTransaction = (tx: Transaction): Partial<Transaction> => {
+  const { id, amount, currency } = tx;
+  return { id, amount, currency };
+};
