@@ -1,35 +1,44 @@
 /**
- * Memoization cache for heavy crypto conversion operations
- * Prevents redundant calculations in main transaction loop
+ * Represents a cryptographic transaction payload.
  */
-const conversionCache = new Map<string, string>();
+export interface CryptoTransaction {
+    id: string;
+    sender: string;
+    recipient: string;
+    amount: bigint;
+    fee: bigint;
+    timestamp: number;
+}
 
-export const formatCryptoValue = (value: string, precision: number = 8): string => {
-  const cacheKey = `${value}-${precision}`;
+/**
+ * Formats raw atomic token units into a human-readable decimal string.
+ * 
+ * @param atomicAmount - The raw amount in smallest denomination (e.g., satoshis, wei)
+ * @param decimals - The token decimal precision (default: 18)
+ * @returns The formatted decimal string representation
+ */
+export function formatTokenAmount(atomicAmount: bigint, decimals: number = 18): string {
+    const divisor = 10n ** BigInt(decimals);
+    const wholePart = atomicAmount / divisor;
+    const fractionalPart = atomicAmount % divisor;
+    
+    if (fractionalPart === 0n) {
+        return wholePart.toString();
+    }
+    
+    const fractionalStr = fractionalPart.toString().padStart(decimals, '0');
+    const trimmedFractional = fractionalStr.replace(/0+$/, '');
+    
+    return `${wholePart}.${trimmedFractional}`;
+}
 
-  if (conversionCache.has(cacheKey)) {
-    return conversionCache.get(cacheKey)!;
-  }
-
-  // Simulate intensive BigInt processing for precision adjustment
-  const raw = BigInt(value);
-  const divisor = BigInt(10 ** precision);
-  const formatted = (raw / divisor).toString() + '.' + (raw % divisor).toString().padStart(precision, '0');
-
-  // Cache eviction policy to prevent memory leaks
-  if (conversionCache.size > 1000) {
-    const firstKey = conversionCache.keys().next().value;
-    conversionCache.delete(firstKey);
-  }
-
-  conversionCache.set(cacheKey, formatted);
-  return formatted;
-};
-
-export const batchProcessTransactions = <T>(items: T[], chunkSize: number = 50): T[][] => {
-  const chunks: T[][] = [];
-  for (let i = 0; i < items.length; i += chunkSize) {
-    chunks.push(items.slice(i, i + chunkSize));
-  }
-  return chunks;
-};
+/**
+ * Validates a standard hexadecimal crypto address format.
+ * 
+ * @param address - The address string to validate
+ * @returns True if the address matches the expected 42-character hex format
+ */
+export function isValidHexAddress(address: string): boolean {
+    const ethAddressRegex = /^0x[a-fA-F0-9]{40}$/;
+    return ethAddressRegex.test(address);
+}
