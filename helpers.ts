@@ -1,40 +1,39 @@
+import { BigNumber } from 'ethers';
+
 /**
- * Core performance utilities for dev-toolkit-78
- * Implements memoization and batch processing for crypto data
+ * Formats a blockchain balance with human-readable precision
  */
-
-export const memoize = <T, R>(fn: (arg: T) => R): ((arg: T) => R) => {
-  const cache = new Map<T, R>();
-  return (arg: T): R => {
-    if (cache.has(arg)) {
-      return cache.get(arg)!;
-    }
-    const result = fn(arg);
-    cache.set(arg, result);
-    return result;
-  };
+export const formatCryptoBalance = (balance: string | number, decimals: number = 18): string => {
+  const bn = BigNumber.from(balance);
+  const divisor = BigNumber.from(10).pow(decimals);
+  return (bn.div(divisor).toNumber() / 1).toString();
 };
 
-export const batchProcess = <T, R>(items: T[], processor: (batch: T[]) => Promise<R[]>, size: number = 50): Promise<R[]> => {
-  const results: R[] = [];
-  const processChunks = async (index: number): Promise<void> => {
-    if (index >= items.length) return;
-    const chunk = items.slice(index, index + size);
-    const chunkResults = await processor(chunk);
-    results.push(...chunkResults);
-    await processChunks(index + size);
-  };
-
-  return processChunks(0).then(() => results);
+/**
+ * Normalizes addresses for consistent dictionary keys
+ */
+export const normalizeAddress = (address: string): string => {
+  return address.toLowerCase().trim();
 };
 
-export const throttle = <T extends (...args: any[]) => any>(fn: T, limit: number): T => {
-  let lastRun = 0;
-  return ((...args: any[]) => {
-    const now = Date.now();
-    if (now - lastRun >= limit) {
-      lastRun = now;
-      return fn(...args);
-    }
-  }) as T;
+/**
+ * Safely parses transaction input strings for decimals
+ */
+export const parseSafeUnits = (amount: string, decimals: number = 18): BigNumber => {
+  try {
+    const parts = amount.split('.');
+    const whole = parts[0] || '0';
+    const fraction = (parts[1] || '').padEnd(decimals, '0').slice(0, decimals);
+    return BigNumber.from(whole).mul(BigNumber.from(10).pow(decimals)).add(BigNumber.from(fraction));
+  } catch (error) {
+    return BigNumber.from(0);
+  }
+};
+
+/**
+ * Utility for calculating percentage changes in crypto assets
+ */
+export const calculatePercentageChange = (oldVal: number, newVal: number): number => {
+  if (oldVal === 0) return 0;
+  return ((newVal - oldVal) / oldVal) * 100;
 };
