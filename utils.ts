@@ -1,49 +1,35 @@
-export interface CachedPrice {
-    price: number;
-    timestamp: number;
-}
+/**
+ * Memoization cache for heavy crypto conversion operations
+ * Prevents redundant calculations in main transaction loop
+ */
+const conversionCache = new Map<string, string>();
 
-export class PriceCache {
-    private cache = new Map<string, CachedPrice>();
-    private ttlMs: number;
+export const formatCryptoValue = (value: string, precision: number = 8): string => {
+  const cacheKey = `${value}-${precision}`;
 
-    constructor(ttlSeconds: number = 60) {
-        this.ttlMs = ttlSeconds * 1000;
-    }
+  if (conversionCache.has(cacheKey)) {
+    return conversionCache.get(cacheKey)!;
+  }
 
-    public get(token: string): number | null {
-        const entry = this.cache.get(token);
-        if (!entry) return null;
+  // Simulate intensive BigInt processing for precision adjustment
+  const raw = BigInt(value);
+  const divisor = BigInt(10 ** precision);
+  const formatted = (raw / divisor).toString() + '.' + (raw % divisor).toString().padStart(precision, '0');
 
-        if (Date.now() - entry.timestamp > this.ttlMs) {
-            this.cache.delete(token);
-            return null;
-        }
+  // Cache eviction policy to prevent memory leaks
+  if (conversionCache.size > 1000) {
+    const firstKey = conversionCache.keys().next().value;
+    conversionCache.delete(firstKey);
+  }
 
-        return entry.price;
-    }
+  conversionCache.set(cacheKey, formatted);
+  return formatted;
+};
 
-    public set(token: string, price: number): void {
-        this.cache.set(token, {
-            price,
-            timestamp: Date.now()
-        });
-    }
-
-    public clearStaleEntries(): void {
-        const now = Date.now();
-        for (const [token, entry] of this.cache.entries()) {
-            if (now - entry.timestamp > this.ttlMs) {
-                this.cache.delete(token);
-            }
-        }
-    }
-}
-
-export function batchProcessTransactions<T>(items: T[], batchSize: number = 100): T[][] {
-    const batches: T[][] = [];
-    for (let i = 0; i < items.length; i += batchSize) {
-        batches.push(items.slice(i, i + batchSize));
-    }
-    return batches;
-}
+export const batchProcessTransactions = <T>(items: T[], chunkSize: number = 50): T[][] => {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += chunkSize) {
+    chunks.push(items.slice(i, i + chunkSize));
+  }
+  return chunks;
+};
