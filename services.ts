@@ -1,46 +1,47 @@
-import { Connection, PublicKey } from '@solana/web3.js';
+import * as fs from 'fs';
+import * as path from 'path';
 
-interface CryptoAccount {
-  address: PublicKey;
-  balance: number;
+export interface LoggerConfig {
+    logDir: string;
+    maxFileSizeMb: number;
+    retentionDays: number;
 }
 
-export class WalletService {
-  private connection: Connection;
+export class CryptoLogger {
+    private logFilePath: string;
+    private maxBytes: number;
 
-  constructor(endpoint: string) {
-    this.connection = new Connection(endpoint, 'confirmed');
-  }
-
-  /**
-   * Fetches the lamport balance for a given public key
-   */
-  public async getBalance(pubkey: string): Promise<number> {
-    try {
-      const publicKey = new PublicKey(pubkey);
-      return await this.connection.getBalance(publicKey);
-    } catch (error) {
-      console.error('Failed to retrieve wallet balance:', error);
-      throw new Error('Invalid wallet address provided');
+    constructor(private config: LoggerConfig) {
+        if (!fs.existsSync(config.logDir)) {
+            fs.mkdirSync(config.logDir, { recursive: true });
+        }
+        this.logFilePath = path.join(config.logDir, 'node_operations.log');
+        this.maxBytes = config.maxFileSizeMb * 1024 * 1024;
     }
-  }
 
-  /**
-   * Formats raw balance into standard SOL units
-   */
-  public formatBalance(lamports: number): number {
-    return lamports / 1e9;
-  }
-
-  /**
-   * Health check for the blockchain connection
-   */
-  public async isConnected(): Promise<boolean> {
-    try {
-      const version = await this.connection.getVersion();
-      return !!version;
-    } catch {
-      return false;
+    public info(txHash: string, message: string): void {
+        this.writeLog('INFO', txHash, message);
     }
-  }
+
+    public error(txHash: string, message: string): void {
+        this.writeLog('ERROR', txHash, message);
+    }
+
+    private rotateLogIfNeeded(): void {
+        if (!fs.existsSync(this.logFilePath)) return;
+        
+        const stats = fs.statSync(this.logFilePath);
+        if (stats.size >= this.maxBytes) {
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+            const archivePath = path.join(this.config.logDir, `node_operations_${timestamp}.log`);
+            fs.renameSync(this.logFilePath, archivePath);
+        }
+    }
+
+    private writeLog(level: string, txHash: string, message: string): void {
+        this.rotateLogIfNeeded();
+        const timestamp = new Date().toISOString();
+        const logEntry = `[${timestamp}] [${level}] [Tx: ${txHash}] ${message}\n`;
+        fs.appendFileSync(this.logFilePath, logEntry, 'utf8');
+    }
 }
