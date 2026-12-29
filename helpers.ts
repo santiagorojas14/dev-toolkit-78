@@ -1,55 +1,47 @@
-/**
- * Common utilities for processing blockchain data and formatting
- * display values for crypto-related user interfaces.
- */
-
-export type TruncateOptions = {
-  startChars?: number;
-  endChars?: number;
-};
-
-/**
- * Shortens a hexadecimal wallet address for UI display.
- * Example: 0x1234...abcd
- */
-export const truncateAddress = (
-  address: string,
-  options: TruncateOptions = { startChars: 6, endChars: 4 }
-): string => {
-  const { startChars = 6, endChars = 4 } = options;
-  if (!address || address.length <= (startChars + endChars)) {
-    return address;
+export class CryptoError extends Error {
+  constructor(message: string, public code: string, public retryable: boolean = false) {
+    super(message);
+    this.name = 'CryptoError';
   }
-  return `${address.slice(0, startChars)}...${address.slice(-endChars)}`;
-};
+}
 
-/**
- * Converts raw amounts (usually in Wei) to human-readable strings.
- * Uses BigInt to handle large blockchain integers safely.
- */
-export const formatCryptoValue = (
-  value: string | bigint,
-  decimals: number = 18,
-  displayDecimals: number = 4
-): string => {
-  const balance = typeof value === 'string' ? BigInt(value) : value;
-  const divisor = BigInt(10 ** decimals);
+export function handleTransactionError(error: unknown): never {
+  if (error instanceof CryptoError) {
+    throw error;
+  }
+  
+  if (error instanceof Error) {
+    if (error.message.includes('insufficient funds')) {
+      throw new CryptoError('Wallet balance too low for gas and value', 'INSUFFICIENT_FUNDS', false);
+    }
+    if (error.message.includes('nonce too low') || error.message.includes('replacement underpriced')) {
+      throw new CryptoError('Transaction nonce conflict, retry recommended', 'NONCE_CONFLICT', true);
+    }
+    if (error.message.includes('timeout') || error.message.includes('NETWORK_ERROR')) {
+      throw new CryptoError('RPC node connection timed out', 'NETWORK_TIMEOUT', true);
+    }
+    throw new CryptoError(error.message, 'UNKNOWN_TRANSACTION_ERROR', false);
+  }
 
-  const integerPart = balance / divisor;
-  const fractionalPart = balance % divisor;
+  throw new CryptoError('An unexpected non-error object was thrown', 'UNKNOWN_FATAL', false);
+}
 
-  // Pad fractional part with leading zeros based on token decimals
-  let fractionStr = fractionalPart.toString().padStart(decimals, '0');
-
-  // Trim to desired display decimals and remove trailing zeros
-  fractionStr = fractionStr.substring(0, displayDecimals).replace(/0+$/, '');
-
-  return fractionStr.length > 0 ? `${integerPart}.${fractionStr}` : integerPart.toString();
-};
-
-/**
- * Validates if a string is a valid EVM-style hexadecimal address.
- */
-export const isValidAddress = (address: string): boolean => {
-  return /^0x[a-fA-F0-9]{40}$/.test(address);
-};
+export async function withRetry<T>(fn: () => Promise<T>, maxRetries: number = 3, delayMs: number = 1000): Promise<T> {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await fn();
+    } catch (error) {
+      attempt++;
+      try {
+        handleTransactionError(error);
+      } catch (handledError) {
+        if (handledError instanceof CryptoError && handledError.retryable && attempt < maxRetries) {
+          await new Promise(resolve => setTimeout(resolve, delayMs * attempt));
+          continue;
+        }
+        throw handledError;
+      }
+    }
+  }
+}
