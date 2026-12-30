@@ -1,47 +1,36 @@
-import * as fs from 'fs';
-import * as path from 'path';
+import { LRUCache } from 'lru-cache';
 
-export interface LoggerConfig {
-    logDir: string;
-    maxFileSizeMb: number;
-    retentionDays: number;
+interface PriceData {
+  symbol: string;
+  price: number;
+  timestamp: number;
 }
 
-export class CryptoLogger {
-    private logFilePath: string;
-    private maxBytes: number;
+// Cache configuration for crypto price lookups
+const cache = new LRUCache<string, PriceData>({
+  max: 500,
+  ttl: 1000 * 30, // 30 seconds cache
+});
 
-    constructor(private config: LoggerConfig) {
-        if (!fs.existsSync(config.logDir)) {
-            fs.mkdirSync(config.logDir, { recursive: true });
-        }
-        this.logFilePath = path.join(config.logDir, 'node_operations.log');
-        this.maxBytes = config.maxFileSizeMb * 1024 * 1024;
-    }
+/**
+ * Optimized fetcher for crypto price module
+ */
+export const getMarketPrice = async (symbol: string): Promise<PriceData> => {
+  const cached = cache.get(symbol);
+  if (cached) return cached;
 
-    public info(txHash: string, message: string): void {
-        this.writeLog('INFO', txHash, message);
-    }
+  // Simulated network request to exchange API
+  const response = await fetch(`https://api.exchange.com/v1/price?s=${symbol}`);
+  const data: PriceData = await response.json();
 
-    public error(txHash: string, message: string): void {
-        this.writeLog('ERROR', txHash, message);
-    }
+  cache.set(symbol, data);
+  return data;
+};
 
-    private rotateLogIfNeeded(): void {
-        if (!fs.existsSync(this.logFilePath)) return;
-        
-        const stats = fs.statSync(this.logFilePath);
-        if (stats.size >= this.maxBytes) {
-            const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-            const archivePath = path.join(this.config.logDir, `node_operations_${timestamp}.log`);
-            fs.renameSync(this.logFilePath, archivePath);
-        }
-    }
-
-    private writeLog(level: string, txHash: string, message: string): void {
-        this.rotateLogIfNeeded();
-        const timestamp = new Date().toISOString();
-        const logEntry = `[${timestamp}] [${level}] [Tx: ${txHash}] ${message}\n`;
-        fs.appendFileSync(this.logFilePath, logEntry, 'utf8');
-    }
-}
+/**
+ * Batch update mechanism to reduce overhead
+ */
+export const syncMarketPrices = async (symbols: string[]): Promise<PriceData[]> => {
+  const results = await Promise.all(symbols.map(getMarketPrice));
+  return results;
+};
