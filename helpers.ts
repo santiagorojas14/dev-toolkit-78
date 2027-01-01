@@ -1,35 +1,44 @@
-import { BigNumber } from 'ethers';
+import * as fs from 'fs';
+import * as path from 'path';
 
-/**
- * formats a wei string to a human-readable decimal string
- * @param value wei amount as string
- * @param decimals token precision
- */
-export const formatUnits = (value: string, decimals: number = 18): string => {
-  const bn = BigNumber.from(value);
-  const divisor = BigNumber.from(10).pow(decimals);
-  const quotient = bn.div(divisor).toString();
-  const remainder = bn.mod(divisor).toString().padStart(decimals, '0');
-  return `${quotient}.${remainder.replace(/0+$/, '') || '0'}`;
-};
+export interface LoggerConfig {
+  logDir: string;
+  maxFileSizeKb: number;
+  maxFiles: number;
+}
 
-/**
- * calculates gas cost estimation from limit and price
- */
-export const calculateGasCost = (limit: string, price: string): string => {
-  return BigNumber.from(limit).mul(BigNumber.from(price)).toString();
-};
+export function setupLogger(config: LoggerConfig): (level: string, message: string) => void {
+  if (!fs.existsSync(config.logDir)) {
+    fs.mkdirSync(config.logDir, { recursive: true });
+  }
 
-/**
- * sleeps for a specific duration in milliseconds
- */
-export const sleep = (ms: number): Promise<void> => {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-};
+  const logFilePath = path.join(config.logDir, 'crypto-node.log');
 
-/**
- * validates ethereum address structure
- */
-export const isValidAddress = (address: string): boolean => {
-  return /^0x[a-fA-F0-9]{40}$/.test(address);
-};
+  function rotateLogsIfNeeded(): void {
+    if (!fs.existsSync(logFilePath)) return;
+    const stats = fs.statSync(logFilePath);
+    const fileSizeKb = stats.size / 1024;
+
+    if (fileSizeKb > config.maxFileSizeKb) {
+      for (let i = config.maxFiles - 1; i >= 1; i--) {
+        const currentFile = path.join(config.logDir, `crypto-node.${i}.log`);
+        const nextFile = path.join(config.logDir, `crypto-node.${i + 1}.log`);
+        if (fs.existsSync(currentFile)) {
+          if (i === config.maxFiles - 1) {
+            fs.unlinkSync(currentFile);
+          } else {
+            fs.renameSync(currentFile, nextFile);
+          }
+        }
+      }
+      fs.renameSync(logFilePath, path.join(config.logDir, 'crypto-node.1.log'));
+    }
+  }
+
+  return (level: string, message: string): void => {
+    rotateLogsIfNeeded();
+    const timestamp = new Date().toISOString();
+    const logEntry = `[${timestamp}] [${level.toUpperCase()}] ${message}\n`;
+    fs.appendFileSync(logFilePath, logEntry, { encoding: 'utf8' });
+  };
+}
