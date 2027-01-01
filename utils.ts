@@ -1,8 +1,10 @@
 import winston from 'winston';
 import 'winston-daily-rotate-file';
-import path from 'path';
 
-// logger setup for dev-toolkit-78 crypto operations
+/**
+ * Crypto-focused logger setup with daily file rotation
+ * Handles dev-toolkit-78 internal telemetry and error logs
+ */
 export const logger = winston.createLogger({
   level: 'info',
   format: winston.format.combine(
@@ -10,9 +12,11 @@ export const logger = winston.createLogger({
     winston.format.json()
   ),
   transports: [
-    new winston.transports.Console(),
+    new winston.transports.Console({
+      format: winston.format.simple()
+    }),
     new winston.transports.DailyRotateFile({
-      filename: path.join(__dirname, '../logs/crypto-%DATE%.log'),
+      filename: 'logs/dev-toolkit-%DATE%.log',
       datePattern: 'YYYY-MM-DD',
       zippedArchive: true,
       maxSize: '20m',
@@ -21,12 +25,10 @@ export const logger = winston.createLogger({
   ]
 });
 
-// wrapper for common trade audit logging
-export const logTrade = (type: string, amount: string, asset: string) => {
-  logger.info('trade_execution', {
-    action: type,
-    amount,
-    asset,
+export const logError = (context: string, error: unknown) => {
+  logger.error(context, {
+    message: error instanceof Error ? error.message : String(error),
+    stack: error instanceof Error ? error.stack : undefined,
     timestamp: new Date().toISOString()
   });
 };
