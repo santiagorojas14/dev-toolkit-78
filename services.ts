@@ -1,59 +1,31 @@
-import * as fs from 'fs';
-import * as path from 'path';
+import winston from 'winston';
+import 'winston-daily-rotate-file';
+import path from 'path';
 
-interface LoggerConfig {
-  logDir: string;
-  maxFileSize: number;
-  maxFiles: number;
-}
+/**
+ * Crypto service logger setup with daily rotation
+ * Retains logs for 14 days and restricts file size
+ */
+const transport = new winston.transports.DailyRotateFile({
+  filename: path.join(__dirname, '../logs/crypto-%DATE%.log'),
+  datePattern: 'YYYY-MM-DD',
+  zippedArchive: true,
+  maxSize: '20m',
+  maxFiles: '14d'
+});
 
-export class CryptoLogger {
-  private logFilePath: string;
-  private maxFileSize: number;
-  private maxFiles: number;
+export const logger = winston.createLogger({
+  level: 'info',
+  format: winston.format.combine(
+    winston.format.timestamp(),
+    winston.format.json()
+  ),
+  transports: [
+    transport,
+    new winston.transports.Console({
+      format: winston.format.simple()
+    })
+  ]
+});
 
-  constructor(config: LoggerConfig) {
-    if (!fs.existsSync(config.logDir)) {
-      fs.mkdirSync(config.logDir, { recursive: true });
-    }
-    this.logFilePath = path.join(config.logDir, 'node.log');
-    this.maxFileSize = config.maxFileSize;
-    this.maxFiles = config.maxFiles;
-  }
-
-  public info(message: string, context?: Record<string, unknown>): this {
-    this.write('INFO', message, context);
-    return this;
-  }
-
-  public error(message: string, error?: Error, context?: Record<string, unknown>): this {
-    this.write('ERROR', message, { ...context, stack: error?.stack });
-    return this;
-  }
-
-  private write(level: string, message: string, context?: Record<string, unknown>): void {
-    this.rotateLogIfNeeded();
-    const timestamp = new Date().toISOString();
-    const payload = JSON.stringify({ timestamp, level, message, context });
-    fs.appendFileSync(this.logFilePath, payload + '\n', 'utf8');
-  }
-
-  private rotateLogIfNeeded(): void {
-    if (!fs.existsSync(this.logFilePath)) return;
-    const stats = fs.statSync(this.logFilePath);
-    if (stats.size < this.maxFileSize) return;
-
-    for (let i = this.maxFiles - 1; i >= 1; i--) {
-      const current = path.join(path.dirname(this.logFilePath), `node.${i}.log`);
-      const target = path.join(path.dirname(this.logFilePath), `node.${i + 1}.log`);
-      if (fs.existsSync(current)) {
-        if (i === this.maxFiles - 1) {
-          fs.unlinkSync(current);
-        } else {
-          fs.renameSync(current, target);
-        }
-      }
-    }
-    fs.renameSync(this.logFilePath, path.join(path.dirname(this.logFilePath), 'node.1.log'));
-  }
-}
+// Usage example: logger.info('Order matched', { pair: 'BTC/USDT', price: 65000 });
