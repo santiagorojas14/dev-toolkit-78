@@ -1,34 +1,39 @@
-import winston from 'winston';
-import 'winston-daily-rotate-file';
+export interface TokenPrice {
+  symbol: string;
+  priceUsd: number;
+  timestamp: number;
+}
 
 /**
- * Crypto-focused logger setup with daily file rotation
- * Handles dev-toolkit-78 internal telemetry and error logs
+ * Calculates the weighted average price from a list of exchange feeds
  */
-export const logger = winston.createLogger({
-  level: 'info',
-  format: winston.format.combine(
-    winston.format.timestamp(),
-    winston.format.json()
-  ),
-  transports: [
-    new winston.transports.Console({
-      format: winston.format.simple()
-    }),
-    new winston.transports.DailyRotateFile({
-      filename: 'logs/dev-toolkit-%DATE%.log',
-      datePattern: 'YYYY-MM-DD',
-      zippedArchive: true,
-      maxSize: '20m',
-      maxFiles: '14d'
-    })
-  ]
-});
+export const calculateAveragePrice = (prices: TokenPrice[]): number => {
+  if (prices.length === 0) return 0;
+  const total = prices.reduce((acc, curr) => acc + curr.priceUsd, 0);
+  return total / prices.length;
+};
 
-export const logError = (context: string, error: unknown) => {
-  logger.error(context, {
-    message: error instanceof Error ? error.message : String(error),
-    stack: error instanceof Error ? error.stack : undefined,
-    timestamp: new Date().toISOString()
+/**
+ * Formats a crypto amount for UI display
+ */
+export const formatCurrency = (amount: number, decimals: number = 8): string => {
+  return amount.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: decimals,
   });
+};
+
+/**
+ * Validates that a blockchain address meets common length requirements
+ */
+export const isValidAddress = (address: string): boolean => {
+  const addressRegex = /^0x[a-fA-F0-9]{40}$/;
+  return addressRegex.test(address);
+};
+
+/**
+ * Sanitizes raw ticker symbols to uppercase
+ */
+export const sanitizeTicker = (ticker: string): string => {
+  return ticker.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 };
