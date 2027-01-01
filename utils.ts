@@ -1,39 +1,29 @@
-export interface TokenPrice {
-  symbol: string;
-  priceUsd: number;
-  timestamp: number;
+export interface RetryConfig {
+  maxAttempts: number;
+  delayMs: number;
+  backoffFactor: number;
 }
 
-/**
- * Calculates the weighted average price from a list of exchange feeds
- */
-export const calculateAveragePrice = (prices: TokenPrice[]): number => {
-  if (prices.length === 0) return 0;
-  const total = prices.reduce((acc, curr) => acc + curr.priceUsd, 0);
-  return total / prices.length;
-};
+export async function retryOperation<T>(
+  operation: () => Promise<T>,
+  config: RetryConfig = { maxAttempts: 3, delayMs: 1000, backoffFactor: 2 }
+): Promise<T> {
+  let attempt = 1;
+  let currentDelay = config.delayMs;
 
-/**
- * Formats a crypto amount for UI display
- */
-export const formatCurrency = (amount: number, decimals: number = 8): string => {
-  return amount.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: decimals,
-  });
-};
-
-/**
- * Validates that a blockchain address meets common length requirements
- */
-export const isValidAddress = (address: string): boolean => {
-  const addressRegex = /^0x[a-fA-F0-9]{40}$/;
-  return addressRegex.test(address);
-};
-
-/**
- * Sanitizes raw ticker symbols to uppercase
- */
-export const sanitizeTicker = (ticker: string): string => {
-  return ticker.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-};
+  while (true) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (attempt >= config.maxAttempts) {
+        throw new Error(`Operation failed after ${attempt} attempts. Last error: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      
+      console.warn(`Attempt ${attempt} failed, retrying in ${currentDelay}ms...`);
+      await new Promise(resolve => setTimeout(resolve, currentDelay));
+      
+      attempt++;
+      currentDelay *= config.backoffFactor;
+    }
+  }
+}
