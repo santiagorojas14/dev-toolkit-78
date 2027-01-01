@@ -1,44 +1,35 @@
-/**
- * Utility functions for crypto-related data processing
- * Part of dev-toolkit-78
- */
-
-export interface AssetPrice {
-  symbol: string;
-  price: number;
-  timestamp: number;
-}
+import { BigNumber } from 'ethers';
 
 /**
- * Formats a raw crypto amount to a human-readable string
+ * formats a wei string to a human-readable decimal string
+ * @param value wei amount as string
+ * @param decimals token precision
  */
-export const formatCurrency = (amount: number, decimals: number = 8): string => {
-  if (isNaN(amount)) return '0.00';
-  return amount.toFixed(decimals).replace(/\.?0+$/, '');
+export const formatUnits = (value: string, decimals: number = 18): string => {
+  const bn = BigNumber.from(value);
+  const divisor = BigNumber.from(10).pow(decimals);
+  const quotient = bn.div(divisor).toString();
+  const remainder = bn.mod(divisor).toString().padStart(decimals, '0');
+  return `${quotient}.${remainder.replace(/0+$/, '') || '0'}`;
 };
 
 /**
- * Calculates percentage change between two price points
+ * calculates gas cost estimation from limit and price
  */
-export const calculatePercentageChange = (current: number, previous: number): number => {
-  if (previous === 0) return 0;
-  return ((current - previous) / previous) * 100;
+export const calculateGasCost = (limit: string, price: string): string => {
+  return BigNumber.from(limit).mul(BigNumber.from(price)).toString();
 };
 
 /**
- * Sanitizes crypto symbol inputs to uppercase format
+ * sleeps for a specific duration in milliseconds
  */
-export const normalizeSymbol = (symbol: string): string => {
-  return symbol.trim().toUpperCase();
+export const sleep = (ms: number): Promise<void> => {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 };
 
 /**
- * Validates if the provided data satisfies AssetPrice interface
+ * validates ethereum address structure
  */
-export const isValidAsset = (data: any): data is AssetPrice => {
-  return (
-    typeof data.symbol === 'string' &&
-    typeof data.price === 'number' &&
-    typeof data.timestamp === 'number'
-  );
+export const isValidAddress = (address: string): boolean => {
+  return /^0x[a-fA-F0-9]{40}$/.test(address);
 };
