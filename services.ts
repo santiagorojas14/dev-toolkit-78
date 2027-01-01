@@ -1,31 +1,35 @@
-import winston from 'winston';
-import 'winston-daily-rotate-file';
-import path from 'path';
+import { ethers } from 'ethers';
+
+export interface TransactionMetrics {
+  hash: string;
+  gasPrice: bigint;
+  status: 'pending' | 'confirmed';
+}
 
 /**
- * Crypto service logger setup with daily rotation
- * Retains logs for 14 days and restricts file size
+ * Fetches blockchain transaction details and extracts metrics
  */
-const transport = new winston.transports.DailyRotateFile({
-  filename: path.join(__dirname, '../logs/crypto-%DATE%.log'),
-  datePattern: 'YYYY-MM-DD',
-  zippedArchive: true,
-  maxSize: '20m',
-  maxFiles: '14d'
-});
+export const getTransactionData = async (provider: ethers.Provider, txHash: string): Promise<TransactionMetrics> => {
+  const tx = await provider.getTransaction(txHash);
+  if (!tx) {
+    throw new Error('Transaction not found');
+  }
 
-export const logger = winston.createLogger({
-  level: 'info',
-  format: winston.format.combine(
-    winston.format.timestamp(),
-    winston.format.json()
-  ),
-  transports: [
-    transport,
-    new winston.transports.Console({
-      format: winston.format.simple()
-    })
-  ]
-});
+  const receipt = await provider.getTransactionReceipt(txHash);
+  return {
+    hash: tx.hash,
+    gasPrice: tx.gasPrice,
+    status: receipt?.status === 1 ? 'confirmed' : 'pending',
+  };
+};
 
-// Usage example: logger.info('Order matched', { pair: 'BTC/USDT', price: 65000 });
+/**
+ * Batch retrieval logic for network efficiency
+ */
+export const fetchBatchMetrics = async (provider: ethers.Provider, hashes: string[]): Promise<TransactionMetrics[]> => {
+  const results = await Promise.allSettled(hashes.map((hash) => getTransactionData(provider, hash)));
+  
+  return results
+    .filter((res): res is PromiseFulfilledResult<TransactionMetrics> => res.status === 'fulfilled')
+    .map((res) => res.value);
+};
